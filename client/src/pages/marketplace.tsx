@@ -7,12 +7,23 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Search, Star, ShieldCheck, MapPin, SlidersHorizontal } from "lucide-react";
+import { Search, Star, ShieldCheck, MapPin, SlidersHorizontal, MessageSquare } from "lucide-react";
 import { PROFESSIONALS, CATEGORIES } from "@/lib/constants";
+import { useChat } from "@/lib/chat-context";
 import { useState } from "react";
 
 export default function Marketplace() {
   const [priceRange, setPriceRange] = useState([20, 150]);
+  const { startConversation } = useChat();
+
+  const handleMessageClick = (professional: typeof PROFESSIONALS[0]) => {
+    startConversation({
+      id: professional.id,
+      name: professional.name,
+      title: professional.title,
+      image: professional.image
+    });
+  };
 
   return (
     <div className="min-h-screen bg-background font-sans">
@@ -151,7 +162,15 @@ export default function Marketplace() {
                          <div className="sm:hidden text-lg font-bold text-primary">${prof.hourlyRate}/hr</div>
                          <div className="flex gap-2 sm:flex-col w-full">
                            <Button className="flex-1 w-full bg-primary hover:bg-primary/90">Hire Now</Button>
-                           <Button variant="outline" className="flex-1 w-full">Profile</Button>
+                           <Button 
+                             variant="outline" 
+                             size="sm"
+                             onClick={() => handleMessageClick(prof)}
+                             className="flex-1 w-full gap-2"
+                           >
+                             <MessageSquare className="h-4 w-4" />
+                             <span className="hidden sm:inline">Message</span>
+                           </Button>
                          </div>
                       </div>
                     </div>

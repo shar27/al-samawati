@@ -3,12 +3,15 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ChatProvider } from "@/lib/chat-context";
+import { ChatWidget } from "@/components/chat/chat-widget";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Marketplace from "@/pages/marketplace";
 import Community from "@/pages/community";
 import Login from "@/pages/login";
 import Feed from "@/pages/feed";
+import Messages from "@/pages/messages";
 
 function Router() {
   return (
@@ -16,6 +19,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/feed" component={Feed} />
+      <Route path="/messages" component={Messages} />
       <Route path="/marketplace" component={Marketplace} />
       <Route path="/community" component={Community} />
       <Route component={NotFound} />
@@ -26,10 +30,13 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <ChatProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+          <ChatWidget />
+        </TooltipProvider>
+      </ChatProvider>
     </QueryClientProvider>
   );
 }

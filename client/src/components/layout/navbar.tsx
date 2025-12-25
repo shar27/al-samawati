@@ -73,6 +73,16 @@ export function Navbar() {
                     Feed
                   </a>
                 </Link>
+                <Link href="/messages">
+                  <a className={cn(
+                    "text-sm font-medium transition-colors hover:text-primary",
+                    location === "/messages"
+                      ? "text-primary font-semibold"
+                      : "text-muted-foreground"
+                  )}>
+                    Messages
+                  </a>
+                </Link>
                 {navLinks.map((link) => (
                   <Link key={link.href} href={link.href}>
                     <a className={cn(
@@ -125,6 +135,11 @@ export function Navbar() {
                   <Link href="/feed">
                     <a onClick={() => setIsOpen(false)} className="text-sm font-medium text-muted-foreground hover:text-primary py-2">
                       Feed
+                    </a>
+                  </Link>
+                  <Link href="/messages">
+                    <a onClick={() => setIsOpen(false)} className="text-sm font-medium text-muted-foreground hover:text-primary py-2">
+                      Messages
                     </a>
                   </Link>
                   {navLinks.map((link) => (
