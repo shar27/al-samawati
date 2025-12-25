@@ -7,11 +7,15 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Marketplace from "@/pages/marketplace";
 import Community from "@/pages/community";
+import Login from "@/pages/login";
+import Feed from "@/pages/feed";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/login" component={Login} />
+      <Route path="/feed" component={Feed} />
       <Route path="/marketplace" component={Marketplace} />
       <Route path="/community" component={Community} />
       <Route component={NotFound} />
