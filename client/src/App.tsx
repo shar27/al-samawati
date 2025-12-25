@@ -10,6 +10,7 @@ import Home from "@/pages/home";
 import Marketplace from "@/pages/marketplace";
 import Community from "@/pages/community";
 import Login from "@/pages/login";
+import Signup from "@/pages/signup";
 import Feed from "@/pages/feed";
 import Messages from "@/pages/messages";
 
@@ -18,6 +19,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
+      <Route path="/signup" component={Signup} />
       <Route path="/feed" component={Feed} />
       <Route path="/messages" component={Messages} />
       <Route path="/marketplace" component={Marketplace} />

@@ -183,7 +183,7 @@ export function Navbar() {
                     Log In
                   </Button>
                 </Link>
-                <Link href="/login">
+                <Link href="/signup">
                   <Button size="sm" className="font-medium bg-primary hover:bg-primary/90">
                     Sign Up
                   </Button>
@@ -211,7 +211,7 @@ export function Navbar() {
                     <Link href="/login">
                       <Button variant="outline" className="w-full">Log In</Button>
                     </Link>
-                    <Link href="/login">
+                    <Link href="/signup">
                       <Button className="w-full bg-primary hover:bg-primary/90">Sign Up</Button>
                     </Link>
                   </div>
