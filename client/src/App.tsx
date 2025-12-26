@@ -13,6 +13,7 @@ import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Feed from "@/pages/feed";
 import Messages from "@/pages/messages";
+import Profile from "@/pages/profile";
 
 function Router() {
   return (
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/signup" component={Signup} />
       <Route path="/feed" component={Feed} />
       <Route path="/messages" component={Messages} />
+      <Route path="/profile" component={Profile} />
       <Route path="/marketplace" component={Marketplace} />
       <Route path="/community" component={Community} />
       <Route component={NotFound} />

@@ -112,7 +112,7 @@ export function Navbar() {
                       <p className="text-xs text-muted-foreground">{currentUser.email}</p>
                     </div>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem>My Profile</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate("/profile")}>My Profile</DropdownMenuItem>
                     <DropdownMenuItem>Settings</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout} className="text-red-600">

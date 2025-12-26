@@ -1,4 +1,5 @@
 import { Navbar } from "@/components/layout/navbar";
+import { ShareToLinkedin } from "@/components/share-to-linkedin";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -6,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Heart, MessageCircle, Share2, Image as ImageIcon, Link as LinkIcon, FileText, X } from "lucide-react";
+import { Heart, MessageCircle, Share2, Image as ImageIcon, Link as LinkIcon, FileText, X, Linkedin } from "lucide-react";
 import { useState } from "react";
 
 interface Comment {
@@ -102,6 +103,8 @@ export default function Feed() {
   const [postContent, setPostContent] = useState("");
   const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set());
   const [commentInputs, setCommentInputs] = useState<{ [key: number]: string }>({});
+  const [showLinkedinShare, setShowLinkedinShare] = useState(false);
+  const [sharePostContent, setSharePostContent] = useState("");
   const [currentUser] = useState(() => {
     const user = localStorage.getItem("currentUser");
     return user ? JSON.parse(user) : null;
@@ -130,6 +133,11 @@ export default function Feed() {
 
     setPosts([newPost, ...posts]);
     setPostContent("");
+  };
+
+  const handleShareToLinkedin = (content: string) => {
+    setSharePostContent(content);
+    setShowLinkedinShare(true);
   };
 
   const toggleLike = (postId: number) => {
@@ -285,9 +293,12 @@ export default function Feed() {
                     <MessageCircle className="h-4 w-4" />
                     <span className="text-sm font-medium">Comment</span>
                   </button>
-                  <button className="flex items-center gap-2 px-3 py-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition">
-                    <Share2 className="h-4 w-4" />
-                    <span className="text-sm font-medium">Share</span>
+                  <button 
+                    onClick={() => handleShareToLinkedin(post.content)}
+                    className="flex items-center gap-2 px-3 py-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition"
+                  >
+                    <Linkedin className="h-4 w-4" />
+                    <span className="text-sm font-medium">LinkedIn</span>
                   </button>
                 </div>
 
@@ -353,6 +364,18 @@ export default function Feed() {
           ))}
         </div>
       </div>
+
+      {/* LinkedIn Share Modal */}
+      {showLinkedinShare && (
+        <ShareToLinkedin
+          postContent={sharePostContent}
+          onClose={() => setShowLinkedinShare(false)}
+          onShare={() => {
+            setShowLinkedinShare(false);
+            alert("Post shared to LinkedIn! (Demo: In production, this would use LinkedIn API)");
+          }}
+        />
+      )}
     </div>
   );
 }

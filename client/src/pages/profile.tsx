@@ -1,0 +1,365 @@
+import { Navbar } from "@/components/layout/navbar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Heart, Award, Trophy, Linkedin, Share2, Plus, X } from "lucide-react";
+import { useState } from "react";
+
+interface Endorsement {
+  skill: string;
+  count: number;
+  endorsed: boolean;
+}
+
+interface Certificate {
+  id: number;
+  name: string;
+  issuer: string;
+  credlyUrl: string;
+  certificateId: string;
+  dateEarned: string;
+}
+
+export default function Profile() {
+  const [currentUser] = useState(() => {
+    const user = localStorage.getItem("currentUser");
+    return user ? JSON.parse(user) : null;
+  });
+
+  const [endorsements, setEndorsements] = useState<Endorsement[]>([
+    { skill: "React", count: 24, endorsed: false },
+    { skill: "Node.js", count: 18, endorsed: false },
+    { skill: "TypeScript", count: 15, endorsed: false },
+    { skill: "Web Design", count: 12, endorsed: false },
+    { skill: "Leadership", count: 8, endorsed: false },
+    { skill: "Project Management", count: 6, endorsed: false },
+  ]);
+
+  const [certificates, setCertificates] = useState<Certificate[]>([
+    {
+      id: 1,
+      name: "Google Cloud Professional Data Engineer",
+      issuer: "Google",
+      credlyUrl: "https://credly.com",
+      certificateId: "GCP-2024-12345",
+      dateEarned: "Dec 2024"
+    },
+    {
+      id: 2,
+      name: "AWS Certified Solutions Architect",
+      issuer: "Amazon Web Services",
+      credlyUrl: "https://credly.com",
+      certificateId: "AWS-2024-67890",
+      dateEarned: "Nov 2024"
+    }
+  ]);
+
+  const [openToMentoring, setOpenToMentoring] = useState(true);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [showCertModal, setShowCertModal] = useState(false);
+  const [newCert, setNewCert] = useState({
+    name: "",
+    issuer: "",
+    credlyUrl: "",
+    certificateId: "",
+    dateEarned: ""
+  });
+
+  const toggleEndorsement = (skill: string) => {
+    setEndorsements(endorsements.map(e =>
+      e.skill === skill
+        ? { ...e, endorsed: !e.endorsed, count: e.endorsed ? e.count - 1 : e.count + 1 }
+        : e
+    ));
+  };
+
+  const handleAddCertificate = () => {
+    if (newCert.name && newCert.issuer) {
+      const cert: Certificate = {
+        id: certificates.length + 1,
+        ...newCert
+      };
+      setCertificates([...certificates, cert]);
+      setNewCert({
+        name: "",
+        issuer: "",
+        credlyUrl: "",
+        certificateId: "",
+        dateEarned: ""
+      });
+      setShowCertModal(false);
+    }
+  };
+
+  const removeCertificate = (id: number) => {
+    setCertificates(certificates.filter(c => c.id !== id));
+  };
+
+  return (
+    <div className="min-h-screen bg-background font-sans">
+      <Navbar />
+
+      <div className="container max-w-4xl px-4 md:px-6 py-8">
+        {/* Profile Header */}
+        <Card className="border-muted mb-8">
+          <CardContent className="p-8">
+            <div className="flex flex-col md:flex-row gap-6 items-start md:items-center">
+              <Avatar className="h-24 w-24">
+                <AvatarImage src={currentUser?.avatar} />
+                <AvatarFallback>{currentUser?.name[0]}</AvatarFallback>
+              </Avatar>
+              <div className="flex-1">
+                <h1 className="text-3xl font-display font-bold text-foreground">{currentUser?.name}</h1>
+                <p className="text-lg text-primary font-medium mb-2">{currentUser?.title}</p>
+                <p className="text-muted-foreground mb-4">Muslim Professional • Empowering the Ummah through skilled work</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" className="bg-primary hover:bg-primary/90">Edit Profile</Button>
+                  <Button variant="outline" size="sm">View Public Profile</Button>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Tabs defaultValue="endorsements" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-3 mb-8 h-12">
+            <TabsTrigger value="endorsements" className="text-base">Skills & Endorsements</TabsTrigger>
+            <TabsTrigger value="certificates" className="text-base">Certificates</TabsTrigger>
+            <TabsTrigger value="mentoring" className="text-base">Mentoring</TabsTrigger>
+          </TabsList>
+
+          {/* Skills & Endorsements Tab */}
+          <TabsContent value="endorsements">
+            <Card className="border-muted">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Trophy className="h-5 w-5 text-secondary" />
+                  Skills & Endorsements
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Get endorsed for the skills that define your work. Your endorsements appear on your profile and help others discover your expertise.
+                </p>
+                <Separator />
+                <div className="space-y-3">
+                  {endorsements.map((endorsement) => (
+                    <div key={endorsement.skill} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition">
+                      <div className="flex-1">
+                        <p className="font-medium">{endorsement.skill}</p>
+                        <p className="text-sm text-muted-foreground">{endorsement.count} endorsements</p>
+                      </div>
+                      <button
+                        onClick={() => toggleEndorsement(endorsement.skill)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-full transition ${
+                          endorsement.endorsed
+                            ? "bg-red-100 text-red-600 hover:bg-red-200"
+                            : "bg-primary/10 text-primary hover:bg-primary/20"
+                        }`}
+                      >
+                        <Heart className={`h-4 w-4 ${endorsement.endorsed ? "fill-current" : ""}`} />
+                        <span className="text-sm font-medium">Endorse</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Certificates Tab */}
+          <TabsContent value="certificates">
+            <Card className="border-muted">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="flex items-center gap-2">
+                  <Award className="h-5 w-5 text-secondary" />
+                  Certificates & Credentials
+                </CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowCertModal(true)}
+                  className="gap-2 bg-primary hover:bg-primary/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Certificate
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Separator />
+                {certificates.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    No certificates yet. Add your credentials to showcase your expertise.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {certificates.map((cert) => (
+                      <div key={cert.id} className="p-4 border border-muted rounded-lg hover:border-primary/50 transition">
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-foreground">{cert.name}</h3>
+                            <p className="text-sm text-muted-foreground">{cert.issuer}</p>
+                          </div>
+                          <button
+                            onClick={() => removeCertificate(cert.id)}
+                            className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="space-y-1 text-xs text-muted-foreground mb-2">
+                          <p>Certificate ID: <span className="font-mono text-foreground">{cert.certificateId}</span></p>
+                          <p>Earned: {cert.dateEarned}</p>
+                        </div>
+                        {cert.credlyUrl && (
+                          <a
+                            href={cert.credlyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-primary hover:underline flex items-center gap-1"
+                          >
+                            View on Credly →
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Mentoring Tab */}
+          <TabsContent value="mentoring">
+            <Card className="border-muted">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Heart className="h-5 w-5 text-secondary" />
+                  Mentoring & Collaboration
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <Separator />
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-foreground mb-1">Open to Mentoring</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Let others know you're available to mentor and share your expertise with the Muslim professional community.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={openToMentoring}
+                      onCheckedChange={setOpenToMentoring}
+                      className="ml-4 shrink-0"
+                    />
+                  </div>
+
+                  {openToMentoring && (
+                    <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 space-y-3">
+                      <p className="text-sm font-medium text-foreground">Mentoring Details</p>
+                      <div className="space-y-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="mentoring-topics">Topics You Can Mentor On</Label>
+                          <Textarea
+                            id="mentoring-topics"
+                            placeholder="e.g., Web Development, Career Growth, Islamic Finance, etc."
+                            className="min-h-20"
+                            defaultValue="Web Development, Full Stack Engineering, Career Growth in Tech"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="mentoring-availability">Availability</Label>
+                          <select className="w-full px-3 py-2 border border-muted rounded-lg bg-background text-foreground">
+                            <option>2-3 hours per week</option>
+                            <option>5-10 hours per week</option>
+                            <option>10+ hours per week</option>
+                          </select>
+                        </div>
+                        <Button className="w-full bg-primary hover:bg-primary/90">Save Mentoring Profile</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Certificate Modal */}
+      {showCertModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Add Certificate</CardTitle>
+              <button onClick={() => setShowCertModal(false)} className="hover:opacity-80">
+                <X className="h-5 w-5" />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="cert-name">Certificate Name</Label>
+                <Input
+                  id="cert-name"
+                  placeholder="e.g., AWS Certified Solutions Architect"
+                  value={newCert.name}
+                  onChange={(e) => setNewCert({ ...newCert, name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-issuer">Issuing Organization</Label>
+                <Input
+                  id="cert-issuer"
+                  placeholder="e.g., Amazon Web Services"
+                  value={newCert.issuer}
+                  onChange={(e) => setNewCert({ ...newCert, issuer: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-id">Certificate ID</Label>
+                <Input
+                  id="cert-id"
+                  placeholder="e.g., AWS-2024-12345"
+                  value={newCert.certificateId}
+                  onChange={(e) => setNewCert({ ...newCert, certificateId: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-url">Credly Link (Optional)</Label>
+                <Input
+                  id="cert-url"
+                  placeholder="https://credly.com/..."
+                  value={newCert.credlyUrl}
+                  onChange={(e) => setNewCert({ ...newCert, credlyUrl: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-date">Date Earned</Label>
+                <Input
+                  id="cert-date"
+                  placeholder="e.g., Dec 2024"
+                  value={newCert.dateEarned}
+                  onChange={(e) => setNewCert({ ...newCert, dateEarned: e.target.value })}
+                />
+              </div>
+              <Button
+                onClick={handleAddCertificate}
+                disabled={!newCert.name || !newCert.issuer}
+                className="w-full bg-primary hover:bg-primary/90"
+              >
+                Add Certificate
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
