@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { MapPin, Clock, Users, DollarSign, Plus, X, Calendar } from "lucide-react";
+import { MapPin, Clock, Users, DollarSign, Plus, X, Calendar, Award, Trophy } from "lucide-react";
 import { useState } from "react";
 
 interface JobPosting {
@@ -18,6 +18,15 @@ interface JobPosting {
   description: string;
   budget?: string;
   postedAt: string;
+}
+
+interface Certificate {
+  id: number;
+  name: string;
+  issuer: string;
+  credlyUrl: string;
+  certificateId: string;
+  dateEarned: string;
 }
 
 export default function MosqueProfile() {
@@ -44,7 +53,33 @@ export default function MosqueProfile() {
     }
   ]);
 
+  const [certificates, setCertificates] = useState<Certificate[]>([
+    {
+      id: 1,
+      name: "ISO 9001 Certification",
+      issuer: "International Organization for Standardization",
+      credlyUrl: "https://credly.com",
+      certificateId: "ISO-2024-12345",
+      dateEarned: "Oct 2024"
+    }
+  ]);
+
+  const [mosqueSkills] = useState([
+    { skill: "Community Engagement", endorsed: false },
+    { skill: "Islamic Education", endorsed: false },
+    { skill: "Event Organization", endorsed: false },
+    { skill: "Charity & Zakat", endorsed: false },
+  ]);
+
   const [showJobModal, setShowJobModal] = useState(false);
+  const [showCertModal, setShowCertModal] = useState(false);
+  const [newCert, setNewCert] = useState({
+    name: "",
+    issuer: "",
+    credlyUrl: "",
+    certificateId: "",
+    dateEarned: ""
+  });
   const [newJob, setNewJob] = useState({
     title: "",
     type: "project" as "job" | "project",
@@ -70,8 +105,30 @@ export default function MosqueProfile() {
     }
   };
 
+  const handleAddCertificate = () => {
+    if (newCert.name && newCert.issuer) {
+      const cert: Certificate = {
+        id: certificates.length + 1,
+        ...newCert
+      };
+      setCertificates([...certificates, cert]);
+      setNewCert({
+        name: "",
+        issuer: "",
+        credlyUrl: "",
+        certificateId: "",
+        dateEarned: ""
+      });
+      setShowCertModal(false);
+    }
+  };
+
   const removeJob = (id: number) => {
     setJobPostings(jobPostings.filter(j => j.id !== id));
+  };
+
+  const removeCertificate = (id: number) => {
+    setCertificates(certificates.filter(c => c.id !== id));
   };
 
   return (
@@ -104,11 +161,106 @@ export default function MosqueProfile() {
         </Card>
 
         <Tabs defaultValue="jobs" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 mb-8 h-12">
-            <TabsTrigger value="jobs" className="text-base">Job Postings</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-5 mb-8 h-12">
+            <TabsTrigger value="jobs" className="text-base">Jobs</TabsTrigger>
+            <TabsTrigger value="skills" className="text-base">Skills</TabsTrigger>
+            <TabsTrigger value="certificates" className="text-base">Certificates</TabsTrigger>
             <TabsTrigger value="about" className="text-base">About</TabsTrigger>
             <TabsTrigger value="team" className="text-base">Team</TabsTrigger>
           </TabsList>
+
+          {/* Skills Tab */}
+          <TabsContent value="skills">
+            <Card className="border-muted">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Trophy className="h-5 w-5 text-secondary" />
+                  Mosque Expertise & Skills
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Highlight the areas of expertise and services your mosque offers to the community.
+                </p>
+                <Separator />
+                <div className="space-y-3">
+                  {mosqueSkills.map((skill) => (
+                    <div key={skill.skill} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition">
+                      <div className="flex-1">
+                        <p className="font-medium">{skill.skill}</p>
+                        <p className="text-sm text-muted-foreground">Recognized expertise area</p>
+                      </div>
+                      <button className="px-4 py-2 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition text-sm font-medium">
+                        Edit
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <Button variant="outline" className="w-full mt-4">+ Add Skill</Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Certificates Tab */}
+          <TabsContent value="certificates">
+            <Card className="border-muted">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="flex items-center gap-2">
+                  <Award className="h-5 w-5 text-secondary" />
+                  Certifications & Credentials
+                </CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowCertModal(true)}
+                  className="gap-2 bg-primary hover:bg-primary/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Certificate
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Separator />
+                {certificates.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    No certificates yet. Add your institutional credentials and certifications.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {certificates.map((cert) => (
+                      <div key={cert.id} className="p-4 border border-muted rounded-lg hover:border-primary/50 transition">
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-foreground">{cert.name}</h3>
+                            <p className="text-sm text-muted-foreground">{cert.issuer}</p>
+                          </div>
+                          <button
+                            onClick={() => removeCertificate(cert.id)}
+                            className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="space-y-1 text-xs text-muted-foreground mb-2">
+                          <p>Certificate ID: <span className="font-mono text-foreground">{cert.certificateId}</span></p>
+                          <p>Earned: {cert.dateEarned}</p>
+                        </div>
+                        {cert.credlyUrl && (
+                          <a
+                            href={cert.credlyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-primary hover:underline flex items-center gap-1"
+                          >
+                            View on Credly →
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Job Postings Tab */}
           <TabsContent value="jobs">
@@ -237,6 +389,74 @@ export default function MosqueProfile() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Certificate Modal */}
+      {showCertModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Add Certificate</CardTitle>
+              <button onClick={() => setShowCertModal(false)} className="hover:opacity-80">
+                <X className="h-5 w-5" />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="cert-name">Certificate Name</Label>
+                <Input
+                  id="cert-name"
+                  placeholder="e.g., ISO 9001 Certification"
+                  value={newCert.name}
+                  onChange={(e) => setNewCert({ ...newCert, name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-issuer">Issuing Organization</Label>
+                <Input
+                  id="cert-issuer"
+                  placeholder="e.g., International Standards Organization"
+                  value={newCert.issuer}
+                  onChange={(e) => setNewCert({ ...newCert, issuer: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-id">Certificate ID</Label>
+                <Input
+                  id="cert-id"
+                  placeholder="e.g., ISO-2024-12345"
+                  value={newCert.certificateId}
+                  onChange={(e) => setNewCert({ ...newCert, certificateId: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-url">Credly Link (Optional)</Label>
+                <Input
+                  id="cert-url"
+                  placeholder="https://credly.com/..."
+                  value={newCert.credlyUrl}
+                  onChange={(e) => setNewCert({ ...newCert, credlyUrl: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cert-date">Date Earned</Label>
+                <Input
+                  id="cert-date"
+                  placeholder="e.g., Oct 2024"
+                  value={newCert.dateEarned}
+                  onChange={(e) => setNewCert({ ...newCert, dateEarned: e.target.value })}
+                />
+              </div>
+              <Button
+                onClick={handleAddCertificate}
+                disabled={!newCert.name || !newCert.issuer}
+                className="w-full bg-primary hover:bg-primary/90"
+              >
+                Add Certificate
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Job Posting Modal */}
       {showJobModal && (
