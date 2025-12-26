@@ -8,8 +8,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { MapPin, Clock, Users, DollarSign, Plus, X, Calendar, Award, Trophy } from "lucide-react";
+import { MapPin, DollarSign, Plus, X, Calendar, Award, Trophy, MessageSquare } from "lucide-react";
 import { useState } from "react";
+import { CalendarBooking } from "@/components/calendar-booking";
+import { PollComponent } from "@/components/polls";
 
 interface JobPosting {
   id: number;
@@ -71,6 +73,14 @@ export default function MosqueProfile() {
     { skill: "Charity & Zakat", endorsed: false },
   ]);
 
+  const [pricing, setPricing] = useState({
+    speakToImam: "25",
+    consultation: "50",
+    eventPlanning: "100"
+  });
+
+  const [showPricingModal, setShowPricingModal] = useState(false);
+  const [editingPrices, setEditingPrices] = useState(pricing);
   const [showJobModal, setShowJobModal] = useState(false);
   const [showCertModal, setShowCertModal] = useState(false);
   const [newCert, setNewCert] = useState({
@@ -123,6 +133,11 @@ export default function MosqueProfile() {
     }
   };
 
+  const handleSavePricing = () => {
+    setPricing(editingPrices);
+    setShowPricingModal(false);
+  };
+
   const removeJob = (id: number) => {
     setJobPostings(jobPostings.filter(j => j.id !== id));
   };
@@ -160,14 +175,67 @@ export default function MosqueProfile() {
           </CardContent>
         </Card>
 
-        <Tabs defaultValue="jobs" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5 mb-8 h-12">
-            <TabsTrigger value="jobs" className="text-base">Jobs</TabsTrigger>
-            <TabsTrigger value="skills" className="text-base">Skills</TabsTrigger>
-            <TabsTrigger value="certificates" className="text-base">Certificates</TabsTrigger>
-            <TabsTrigger value="about" className="text-base">About</TabsTrigger>
-            <TabsTrigger value="team" className="text-base">Team</TabsTrigger>
+        <Tabs defaultValue="speak" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-6 mb-8 h-12 text-xs">
+            <TabsTrigger value="speak" className="text-xs">Speak to Imam</TabsTrigger>
+            <TabsTrigger value="jobs" className="text-xs">Jobs</TabsTrigger>
+            <TabsTrigger value="skills" className="text-xs">Skills</TabsTrigger>
+            <TabsTrigger value="certificates" className="text-xs">Certificates</TabsTrigger>
+            <TabsTrigger value="polls" className="text-xs">Polls</TabsTrigger>
+            <TabsTrigger value="about" className="text-xs">About</TabsTrigger>
           </TabsList>
+
+          {/* Speak to Imam Tab */}
+          <TabsContent value="speak">
+            <Card className="border-muted">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5 text-secondary" />
+                  Book a Session with Imam
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Pricing Section */}
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <DollarSign className="h-4 w-4" />
+                      Service Pricing
+                    </h3>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingPrices(pricing);
+                        setShowPricingModal(true);
+                      }}
+                    >
+                      Edit Pricing
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 text-sm">
+                    <div className="p-3 bg-background rounded-lg">
+                      <p className="text-muted-foreground text-xs mb-1">Speak to Imam</p>
+                      <p className="font-semibold text-lg">${pricing.speakToImam}/30min</p>
+                    </div>
+                    <div className="p-3 bg-background rounded-lg">
+                      <p className="text-muted-foreground text-xs mb-1">Consultation</p>
+                      <p className="font-semibold text-lg">${pricing.consultation}/hour</p>
+                    </div>
+                    <div className="p-3 bg-background rounded-lg">
+                      <p className="text-muted-foreground text-xs mb-1">Event Planning</p>
+                      <p className="font-semibold text-lg">${pricing.eventPlanning}/event</p>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Calendar Booking */}
+                <CalendarBooking />
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Skills Tab */}
           <TabsContent value="skills">
@@ -258,6 +326,15 @@ export default function MosqueProfile() {
                     ))}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Polls Tab */}
+          <TabsContent value="polls">
+            <Card className="border-muted">
+              <CardContent className="pt-6">
+                <PollComponent />
               </CardContent>
             </Card>
           </TabsContent>
@@ -353,42 +430,74 @@ export default function MosqueProfile() {
               </CardContent>
             </Card>
           </TabsContent>
-
-          {/* Team Tab */}
-          <TabsContent value="team">
-            <Card className="border-muted">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-secondary" />
-                  Team Members
-                </CardTitle>
-                <Button size="sm" className="gap-2 bg-primary hover:bg-primary/90">
-                  <Plus className="h-4 w-4" />
-                  Add Member
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Separator />
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition">
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage src={currentUser?.avatar} />
-                      <AvatarFallback>{currentUser?.contact[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{currentUser?.contact}</p>
-                      <p className="text-xs text-muted-foreground">Imam / Administrator</p>
-                    </div>
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground text-center py-4">
-                  Add team members to collaborate on managing mosque projects and communications.
-                </p>
-              </CardContent>
-            </Card>
-          </TabsContent>
         </Tabs>
       </div>
+
+      {/* Pricing Modal */}
+      {showPricingModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Set Your Pricing</CardTitle>
+              <button onClick={() => setShowPricingModal(false)} className="hover:opacity-80">
+                <X className="h-5 w-5" />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="speak-price">Speak to Imam (per 30 min)</Label>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-semibold">$</span>
+                  <Input
+                    id="speak-price"
+                    type="number"
+                    value={editingPrices.speakToImam}
+                    onChange={(e) =>
+                      setEditingPrices({ ...editingPrices, speakToImam: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="consult-price">Consultation (per hour)</Label>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-semibold">$</span>
+                  <Input
+                    id="consult-price"
+                    type="number"
+                    value={editingPrices.consultation}
+                    onChange={(e) =>
+                      setEditingPrices({ ...editingPrices, consultation: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="event-price">Event Planning (per event)</Label>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-semibold">$</span>
+                  <Input
+                    id="event-price"
+                    type="number"
+                    value={editingPrices.eventPlanning}
+                    onChange={(e) =>
+                      setEditingPrices({ ...editingPrices, eventPlanning: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setShowPricingModal(false)} className="flex-1">
+                  Cancel
+                </Button>
+                <Button onClick={handleSavePricing} className="flex-1 bg-primary hover:bg-primary/90">
+                  Save Pricing
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Certificate Modal */}
       {showCertModal && (
