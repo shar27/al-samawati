@@ -11,9 +11,11 @@ import Marketplace from "@/pages/marketplace";
 import Community from "@/pages/community";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
+import MosqueSignup from "@/pages/mosque-signup";
 import Feed from "@/pages/feed";
 import Messages from "@/pages/messages";
 import Profile from "@/pages/profile";
+import MosqueProfile from "@/pages/mosque-profile";
 
 function Router() {
   return (
@@ -21,9 +23,11 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/signup" component={Signup} />
+      <Route path="/mosque-signup" component={MosqueSignup} />
       <Route path="/feed" component={Feed} />
       <Route path="/messages" component={Messages} />
       <Route path="/profile" component={Profile} />
+      <Route path="/mosque-profile" component={MosqueProfile} />
       <Route path="/marketplace" component={Marketplace} />
       <Route path="/community" component={Community} />
       <Route component={NotFound} />

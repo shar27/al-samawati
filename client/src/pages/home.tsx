@@ -49,6 +49,19 @@ export default function Home() {
                 Search
               </Button>
             </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 max-w-md pt-4">
+              <Link href="/signup">
+                <Button size="sm" variant="outline" className="w-full border-primary text-primary hover:bg-primary/10">
+                  Sign Up as Professional
+                </Button>
+              </Link>
+              <Link href="/mosque-signup">
+                <Button size="sm" variant="outline" className="w-full border-secondary text-secondary hover:bg-secondary/10">
+                  Register Your Mosque
+                </Button>
+              </Link>
+            </div>
             
             <div className="flex items-center gap-6 text-sm text-muted-foreground pt-4">
               <div className="flex items-center gap-2">
