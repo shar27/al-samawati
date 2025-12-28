@@ -57,91 +57,91 @@
 }
 
 :root {
-  /* Emerald & Gold Theme */
+  /* Dark Blue & Gold Theme (Quran Style) */
   --background: 40 33% 98%;    /* Warm Cream White */
-  --foreground: 160 40% 10%;   /* Deep Dark Green/Black */
+  --foreground: 210 40% 10%;   /* Deep Dark Blue/Black */
 
   --card: 0 0% 100%;
-  --card-foreground: 160 40% 10%;
+  --card-foreground: 210 40% 10%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 160 40% 10%;
+  --popover-foreground: 210 40% 10%;
 
-  --primary: 163 85% 28%;      /* Rich Emerald Green */
+  --primary: 210 70% 28%;      /* Deep Navy Blue (Quran Style) */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 38 60% 55%;     /* Gold/Bronze */
+  --secondary: 38 80% 50%;     /* Rich Gold */
   --secondary-foreground: 0 0% 100%;
 
-  --muted: 160 20% 94%;        /* Very light green-grey */
-  --muted-foreground: 160 15% 40%;
+  --muted: 210 20% 94%;        /* Very light blue-grey */
+  --muted-foreground: 210 15% 40%;
 
-  --accent: 38 50% 92%;        /* Light gold tint */
-  --accent-foreground: 38 60% 45%;
+  --accent: 38 70% 90%;        /* Light gold tint */
+  --accent-foreground: 38 70% 35%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 98%;
 
-  --border: 160 15% 90%;
-  --input: 160 15% 90%;
-  --ring: 163 85% 28%;
+  --border: 210 15% 90%;
+  --input: 210 15% 90%;
+  --ring: 210 70% 28%;
 
   --radius: 0.75rem;
 
-  --chart-1: 163 85% 28%;
-  --chart-2: 38 60% 55%;
-  --chart-3: 170 50% 45%;
-  --chart-4: 30 50% 60%;
-  --chart-5: 160 30% 70%;
+  --chart-1: 210 70% 28%;
+  --chart-2: 38 80% 50%;
+  --chart-3: 210 50% 45%;
+  --chart-4: 38 75% 55%;
+  --chart-5: 210 30% 70%;
 
   --sidebar: 0 0% 100%;
-  --sidebar-foreground: 160 40% 10%;
-  --sidebar-primary: 163 85% 28%;
+  --sidebar-foreground: 210 40% 10%;
+  --sidebar-primary: 210 70% 28%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 160 20% 94%;
-  --sidebar-accent-foreground: 160 40% 10%;
-  --sidebar-border: 160 15% 90%;
-  --sidebar-ring: 163 85% 28%;
+  --sidebar-accent: 210 20% 94%;
+  --sidebar-accent-foreground: 210 40% 10%;
+  --sidebar-border: 210 15% 90%;
+  --sidebar-ring: 210 70% 28%;
 }
 
 .dark {
-  /* Dark Mode - Deep Forest & Night */
-  --background: 160 50% 5%;    /* Very dark green/black */
-  --foreground: 160 10% 95%;
+  /* Dark Mode - Deep Navy Blue & Gold (Quran Style) */
+  --background: 210 50% 5%;    /* Very dark blue/black */
+  --foreground: 210 10% 95%;
 
-  --card: 160 45% 8%;
-  --card-foreground: 160 10% 95%;
+  --card: 210 45% 8%;
+  --card-foreground: 210 10% 95%;
 
-  --popover: 160 45% 8%;
-  --popover-foreground: 160 10% 95%;
+  --popover: 210 45% 8%;
+  --popover-foreground: 210 10% 95%;
 
-  --primary: 163 70% 40%;      /* Brighter Emerald for dark mode */
+  --primary: 210 75% 45%;      /* Brighter Navy Blue for dark mode */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 38 60% 55%;     /* Gold stays similar */
+  --secondary: 38 80% 50%;     /* Rich Gold */
   --secondary-foreground: 0 0% 100%;
 
-  --muted: 160 30% 15%;
-  --muted-foreground: 160 20% 70%;
+  --muted: 210 30% 15%;
+  --muted-foreground: 210 20% 70%;
 
-  --accent: 160 30% 15%;
-  --accent-foreground: 160 10% 95%;
+  --accent: 210 30% 15%;
+  --accent-foreground: 210 10% 95%;
 
   --destructive: 0 62% 30%;
   --destructive-foreground: 0 0% 98%;
 
-  --border: 160 30% 15%;
-  --input: 160 30% 15%;
-  --ring: 163 70% 40%;
+  --border: 210 30% 15%;
+  --input: 210 30% 15%;
+  --ring: 210 75% 45%;
   
-  --sidebar: 160 45% 8%;
-  --sidebar-foreground: 160 10% 95%;
-  --sidebar-primary: 163 70% 40%;
+  --sidebar: 210 45% 8%;
+  --sidebar-foreground: 210 10% 95%;
+  --sidebar-primary: 210 75% 45%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 160 30% 15%;
-  --sidebar-accent-foreground: 160 10% 95%;
-  --sidebar-border: 160 30% 15%;
-  --sidebar-ring: 163 70% 40%;
+  --sidebar-accent: 210 30% 15%;
+  --sidebar-accent-foreground: 210 10% 95%;
+  --sidebar-border: 210 30% 15%;
+  --sidebar-ring: 210 75% 45%;
 }
 
 @layer base {
