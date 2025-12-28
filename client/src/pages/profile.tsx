@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase } from "lucide-react";
+import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase, Users } from "lucide-react";
 import { useState } from "react";
 
 interface Endorsement {
@@ -32,6 +32,20 @@ interface JobPosting {
   title: string;
   description: string;
   postedAt: string;
+}
+
+interface Mosque {
+  id: number;
+  name: string;
+  location: string;
+}
+
+interface NetworkUser {
+  id: number;
+  name: string;
+  title: string;
+  avatar: string;
+  mosques: string[];
 }
 
 export default function Profile() {
@@ -82,6 +96,28 @@ export default function Profile() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [showCertModal, setShowCertModal] = useState(false);
   const [showJobModal, setShowJobModal] = useState(false);
+  const [showMosqueModal, setShowMosqueModal] = useState(false);
+  const [affiliatedMosque, setAffiliatedMosque] = useState("Masjid Al-Noor");
+  
+  const mosques: Mosque[] = [
+    { id: 1, name: "Masjid Al-Noor", location: "London, UK" },
+    { id: 2, name: "Islamic Center of America", location: "Chicago, USA" },
+    { id: 3, name: "East London Mosque", location: "London, UK" },
+    { id: 4, name: "Jami Masjid", location: "New York, USA" },
+    { id: 5, name: "Dar Al-Hijra", location: "Washington DC, USA" },
+    { id: 6, name: "Islamic Society of North America", location: "Toronto, Canada" },
+    { id: 7, name: "Central Mosque", location: "Manchester, UK" },
+    { id: 8, name: "Muslim Community Center", location: "Los Angeles, USA" },
+    { id: 9, name: "Badr Mosque", location: "Birmingham, UK" },
+    { id: 10, name: "Shaikh Zaid Mosque", location: "Abu Dhabi, UAE" },
+  ];
+
+  const networkUsers: NetworkUser[] = [
+    { id: 1, name: "Fatima Khan", title: "Product Manager", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100", mosques: ["Masjid Al-Noor"] },
+    { id: 2, name: "Omar Hassan", title: "UX Designer", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100", mosques: ["Masjid Al-Noor"] },
+    { id: 3, name: "Aisha Mohammad", title: "Data Scientist", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100", mosques: ["Masjid Al-Noor"] },
+  ];
+
   const [newJob, setNewJob] = useState({
     title: "",
     description: ""
@@ -193,10 +229,11 @@ export default function Profile() {
         </Card>
 
         <Tabs defaultValue="endorsements" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 mb-8 h-12">
+          <TabsList className="grid w-full grid-cols-5 mb-8 h-12">
             <TabsTrigger value="endorsements" className="text-base">Skills</TabsTrigger>
             <TabsTrigger value="certificates" className="text-base">Certificates</TabsTrigger>
             <TabsTrigger value="jobs" className="text-base">Jobs Posted</TabsTrigger>
+            <TabsTrigger value="community" className="text-base">Community</TabsTrigger>
             <TabsTrigger value="mentoring" className="text-base">Mentoring</TabsTrigger>
           </TabsList>
 
@@ -364,6 +401,65 @@ export default function Profile() {
             </Card>
           </TabsContent>
 
+          {/* Community Tab */}
+          <TabsContent value="community">
+            <Card className="border-muted">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-secondary" />
+                  Mosque Affiliation & Network
+                </CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowMosqueModal(true)}
+                  className="gap-2 bg-primary hover:bg-primary/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Change Mosque
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <Separator />
+                
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                  <p className="text-sm text-muted-foreground mb-2">Your Mosque Affiliation</p>
+                  <p className="font-semibold text-lg">{affiliatedMosque}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    You pray at this mosque and connect with community members
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    In Common ({networkUsers.filter(u => u.mosques.includes(affiliatedMosque)).length})
+                  </h3>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Other professionals in your network who also pray at {affiliatedMosque}
+                  </p>
+                  <div className="space-y-2">
+                    {networkUsers
+                      .filter(u => u.mosques.includes(affiliatedMosque))
+                      .map((user) => (
+                        <div key={user.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition">
+                          <div className="flex items-center gap-3">
+                            <img src={user.avatar} alt={user.name} className="h-10 w-10 rounded-full object-cover" />
+                            <div>
+                              <p className="font-medium text-sm">{user.name}</p>
+                              <p className="text-xs text-muted-foreground">{user.title}</p>
+                            </div>
+                          </div>
+                          <Button variant="outline" size="sm">
+                            Connect
+                          </Button>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           {/* Mentoring Tab */}
           <TabsContent value="mentoring">
             <Card className="border-muted">
@@ -421,6 +517,39 @@ export default function Profile() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Mosque Selection Modal */}
+      {showMosqueModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Select Your Mosque</CardTitle>
+              <button onClick={() => setShowMosqueModal(false)} className="hover:opacity-80">
+                <X className="h-5 w-5" />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-3 max-h-96 overflow-y-auto">
+              {mosques.map((mosque) => (
+                <button
+                  key={mosque.id}
+                  onClick={() => {
+                    setAffiliatedMosque(mosque.name);
+                    setShowMosqueModal(false);
+                  }}
+                  className={`w-full text-left p-3 rounded-lg border transition ${
+                    affiliatedMosque === mosque.name
+                      ? "border-primary bg-primary/10"
+                      : "border-muted hover:border-primary/50"
+                  }`}
+                >
+                  <p className="font-medium text-sm">{mosque.name}</p>
+                  <p className="text-xs text-muted-foreground">{mosque.location}</p>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Job Posting Modal */}
       {showJobModal && (
