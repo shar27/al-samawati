@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Award, Trophy, Linkedin, Share2, Plus, X } from "lucide-react";
+import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase } from "lucide-react";
 import { useState } from "react";
 
 interface Endorsement {
@@ -27,11 +27,28 @@ interface Certificate {
   dateEarned: string;
 }
 
+interface JobPosting {
+  id: number;
+  title: string;
+  description: string;
+  postedAt: string;
+}
+
 export default function Profile() {
   const [currentUser] = useState(() => {
     const user = localStorage.getItem("currentUser");
     return user ? JSON.parse(user) : null;
   });
+
+  const [hiringStatus, setHiringStatus] = useState<"hiring" | "open-to-work" | "not-hiring">("open-to-work");
+  const [jobPostings, setJobPostings] = useState<JobPosting[]>([
+    {
+      id: 1,
+      title: "Senior React Developer",
+      description: "Looking for an experienced React developer to join our team on a contract basis.",
+      postedAt: "3 days ago"
+    }
+  ]);
 
   const [endorsements, setEndorsements] = useState<Endorsement[]>([
     { skill: "React", count: 24, endorsed: false },
@@ -64,6 +81,11 @@ export default function Profile() {
   const [openToMentoring, setOpenToMentoring] = useState(true);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showCertModal, setShowCertModal] = useState(false);
+  const [showJobModal, setShowJobModal] = useState(false);
+  const [newJob, setNewJob] = useState({
+    title: "",
+    description: ""
+  });
   const [newCert, setNewCert] = useState({
     name: "",
     issuer: "",
@@ -102,6 +124,41 @@ export default function Profile() {
     setCertificates(certificates.filter(c => c.id !== id));
   };
 
+  const handleAddJob = () => {
+    if (newJob.title && newJob.description) {
+      const job: JobPosting = {
+        id: jobPostings.length + 1,
+        ...newJob,
+        postedAt: "now"
+      };
+      setJobPostings([...jobPostings, job]);
+      setNewJob({ title: "", description: "" });
+      setShowJobModal(false);
+    }
+  };
+
+  const removeJob = (id: number) => {
+    setJobPostings(jobPostings.filter(j => j.id !== id));
+  };
+
+  const getStatusColor = () => {
+    switch (hiringStatus) {
+      case "hiring": return "bg-green-500";
+      case "open-to-work": return "bg-blue-500";
+      case "not-hiring": return "bg-gray-400";
+      default: return "bg-gray-400";
+    }
+  };
+
+  const getStatusLabel = () => {
+    switch (hiringStatus) {
+      case "hiring": return "Hiring";
+      case "open-to-work": return "Open to Work";
+      case "not-hiring": return "Not Hiring";
+      default: return "";
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background font-sans">
       <Navbar />
@@ -111,10 +168,17 @@ export default function Profile() {
         <Card className="border-muted mb-8">
           <CardContent className="p-8">
             <div className="flex flex-col md:flex-row gap-6 items-start md:items-center">
-              <Avatar className="h-24 w-24">
-                <AvatarImage src={currentUser?.avatar} />
-                <AvatarFallback>{currentUser?.name[0]}</AvatarFallback>
-              </Avatar>
+              <div className="relative">
+                <Avatar className="h-24 w-24">
+                  <AvatarImage src={currentUser?.avatar} />
+                  <AvatarFallback>{currentUser?.name[0]}</AvatarFallback>
+                </Avatar>
+                {hiringStatus !== "not-hiring" && (
+                  <div className={`absolute bottom-0 right-0 ${getStatusColor()} rounded-full px-2 py-1 text-white text-xs font-bold border-2 border-background whitespace-nowrap`}>
+                    {getStatusLabel()}
+                  </div>
+                )}
+              </div>
               <div className="flex-1">
                 <h1 className="text-3xl font-display font-bold text-foreground">{currentUser?.name}</h1>
                 <p className="text-lg text-primary font-medium mb-2">{currentUser?.title}</p>
@@ -129,11 +193,76 @@ export default function Profile() {
         </Card>
 
         <Tabs defaultValue="endorsements" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 mb-8 h-12">
-            <TabsTrigger value="endorsements" className="text-base">Skills & Endorsements</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-4 mb-8 h-12">
+            <TabsTrigger value="endorsements" className="text-base">Skills</TabsTrigger>
             <TabsTrigger value="certificates" className="text-base">Certificates</TabsTrigger>
+            <TabsTrigger value="jobs" className="text-base">Jobs Posted</TabsTrigger>
             <TabsTrigger value="mentoring" className="text-base">Mentoring</TabsTrigger>
           </TabsList>
+
+          {/* Jobs Posted Tab */}
+          <TabsContent value="jobs">
+            <Card className="border-muted">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="flex items-center gap-2">
+                  <Briefcase className="h-5 w-5 text-secondary" />
+                  Jobs & Opportunities
+                </CardTitle>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 mr-4">
+                    <label className="text-sm font-medium">Hiring Status:</label>
+                    <select
+                      value={hiringStatus}
+                      onChange={(e) => setHiringStatus(e.target.value as any)}
+                      className="px-3 py-1 text-sm border border-muted rounded-lg bg-background text-foreground"
+                    >
+                      <option value="hiring">Hiring</option>
+                      <option value="open-to-work">Open to Work</option>
+                      <option value="not-hiring">Not Hiring</option>
+                    </select>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => setShowJobModal(true)}
+                    className="gap-2 bg-primary hover:bg-primary/90"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Post Job
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Separator />
+                {jobPostings.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    No jobs posted yet. Post a job opportunity to find collaborators.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {jobPostings.map((job) => (
+                      <div key={job.id} className="p-4 border border-muted rounded-lg hover:border-primary/50 transition">
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-foreground">{job.title}</h3>
+                            <p className="text-sm text-muted-foreground mt-1">{job.description}</p>
+                          </div>
+                          <button
+                            onClick={() => removeJob(job.id)}
+                            className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-foreground ml-2 shrink-0"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-3">
+                          Posted {job.postedAt}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Skills & Endorsements Tab */}
           <TabsContent value="endorsements">
@@ -292,6 +421,48 @@ export default function Profile() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Job Posting Modal */}
+      {showJobModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Post a Job</CardTitle>
+              <button onClick={() => setShowJobModal(false)} className="hover:opacity-80">
+                <X className="h-5 w-5" />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="job-title">Job Title</Label>
+                <Input
+                  id="job-title"
+                  placeholder="e.g., Senior Developer, Project Manager"
+                  value={newJob.title}
+                  onChange={(e) => setNewJob({ ...newJob, title: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="job-desc">Description</Label>
+                <Textarea
+                  id="job-desc"
+                  placeholder="Describe the role, requirements, and what you're looking for..."
+                  value={newJob.description}
+                  onChange={(e) => setNewJob({ ...newJob, description: e.target.value })}
+                  className="min-h-24"
+                />
+              </div>
+              <Button
+                onClick={handleAddJob}
+                disabled={!newJob.title || !newJob.description}
+                className="w-full bg-primary hover:bg-primary/90"
+              >
+                Post Job
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Certificate Modal */}
       {showCertModal && (
