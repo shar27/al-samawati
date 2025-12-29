@@ -1,4 +1,3 @@
-import { Navbar } from "@/components/layout/navbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -9,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase, Users } from "lucide-react";
+import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase, Users, Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 
 interface Endorsement {
@@ -48,8 +47,15 @@ interface NetworkUser {
   mosques: string[];
 }
 
+interface FeaturedImage {
+  id: number;
+  url: string;
+  title: string;
+  addedAt: string;
+}
+
 export default function Profile() {
-  const [currentUser] = useState(() => {
+  const [currentUser, setCurrentUser] = useState(() => {
     const user = localStorage.getItem("currentUser");
     return user ? JSON.parse(user) : null;
   });
@@ -92,13 +98,23 @@ export default function Profile() {
     }
   ]);
 
+  const [featuredImages, setFeaturedImages] = useState<FeaturedImage[]>([
+    { id: 1, url: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=400&h=400&fit=crop", title: "Team Project", addedAt: "2 weeks ago" },
+    { id: 2, url: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=400&h=400&fit=crop", title: "Conference Speaking", addedAt: "1 month ago" },
+  ]);
+
   const [openToMentoring, setOpenToMentoring] = useState(true);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showCertModal, setShowCertModal] = useState(false);
   const [showJobModal, setShowJobModal] = useState(false);
   const [showMosqueModal, setShowMosqueModal] = useState(false);
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [showAddImage, setShowAddImage] = useState(false);
   const [affiliatedMosque, setAffiliatedMosque] = useState("Masjid Al-Noor");
   
+  const [editForm, setEditForm] = useState({ name: currentUser?.name, title: currentUser?.title });
+  const [newImageForm, setNewImageForm] = useState({ url: "", title: "" });
+
   const mosques: Mosque[] = [
     { id: 1, name: "Masjid Al-Noor", location: "London, UK" },
     { id: 2, name: "Islamic Center of America", location: "Chicago, USA" },
@@ -177,6 +193,32 @@ export default function Profile() {
     setJobPostings(jobPostings.filter(j => j.id !== id));
   };
 
+  const handleEditProfile = () => {
+    if (editForm.name && editForm.title) {
+      const updated = { ...currentUser, name: editForm.name, title: editForm.title };
+      setCurrentUser(updated);
+      localStorage.setItem("currentUser", JSON.stringify(updated));
+      setShowEditProfile(false);
+    }
+  };
+
+  const handleAddImage = () => {
+    if (newImageForm.url && newImageForm.title) {
+      const img: FeaturedImage = {
+        id: featuredImages.length + 1,
+        ...newImageForm,
+        addedAt: "now"
+      };
+      setFeaturedImages([img, ...featuredImages]);
+      setNewImageForm({ url: "", title: "" });
+      setShowAddImage(false);
+    }
+  };
+
+  const removeImage = (id: number) => {
+    setFeaturedImages(featuredImages.filter(img => img.id !== id));
+  };
+
   const getStatusColor = () => {
     switch (hiringStatus) {
       case "hiring": return "bg-green-500";
@@ -197,8 +239,6 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Navbar />
-
       <div className="container max-w-4xl px-4 md:px-6 py-8">
         {/* Profile Header */}
         <Card className="border-muted mb-8">
@@ -220,7 +260,7 @@ export default function Profile() {
                 <p className="text-lg text-primary font-medium mb-2">{currentUser?.title}</p>
                 <p className="text-muted-foreground mb-4">Muslim Professional • Empowering the Ummah through skilled work</p>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" className="bg-primary hover:bg-primary/90">Edit Profile</Button>
+                  <Button onClick={() => setShowEditProfile(true)} size="sm" className="bg-primary hover:bg-primary/90">Edit Profile</Button>
                   <Button variant="outline" size="sm">View Public Profile</Button>
                 </div>
               </div>
@@ -228,14 +268,63 @@ export default function Profile() {
           </CardContent>
         </Card>
 
-        <Tabs defaultValue="endorsements" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5 mb-8 h-12">
+        <Tabs defaultValue="featured" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-6 mb-8 h-12">
+            <TabsTrigger value="featured" className="text-base">Featured</TabsTrigger>
             <TabsTrigger value="endorsements" className="text-base">Skills</TabsTrigger>
             <TabsTrigger value="certificates" className="text-base">Certificates</TabsTrigger>
             <TabsTrigger value="jobs" className="text-base">Jobs Posted</TabsTrigger>
             <TabsTrigger value="community" className="text-base">Community</TabsTrigger>
             <TabsTrigger value="mentoring" className="text-base">Mentoring</TabsTrigger>
           </TabsList>
+
+          {/* Featured Images Tab */}
+          <TabsContent value="featured">
+            <Card className="border-muted">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="flex items-center gap-2">
+                  <ImageIcon className="h-5 w-5 text-secondary" />
+                  Featured Gallery
+                </CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowAddImage(true)}
+                  className="gap-2 bg-primary hover:bg-primary/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Image
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Separator />
+                {featuredImages.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    No featured images yet. Add images to showcase your work and projects.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    {featuredImages.map((img) => (
+                      <div key={img.id} className="relative group rounded-lg overflow-hidden border border-muted hover:border-primary/50 transition">
+                        <img src={img.url} alt={img.title} className="w-full h-32 object-cover" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition flex items-center justify-center opacity-0 group-hover:opacity-100">
+                          <button
+                            onClick={() => removeImage(img.id)}
+                            className="p-2 bg-red-500 hover:bg-red-600 rounded-full text-white transition"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="p-2 text-xs">
+                          <p className="font-medium truncate">{img.title}</p>
+                          <p className="text-muted-foreground">{img.addedAt}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Jobs Posted Tab */}
           <TabsContent value="jobs">
@@ -517,6 +606,88 @@ export default function Profile() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Edit Profile Modal */}
+      {showEditProfile && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Edit Profile</CardTitle>
+              <button onClick={() => setShowEditProfile(false)} className="hover:opacity-80">
+                <X className="h-5 w-5" />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-name">Name</Label>
+                <Input
+                  id="edit-name"
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  placeholder="Your full name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-title">Headline</Label>
+                <Input
+                  id="edit-title"
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  placeholder="e.g., Senior Developer at Tech Co"
+                />
+              </div>
+              <Button
+                onClick={handleEditProfile}
+                disabled={!editForm.name || !editForm.title}
+                className="w-full bg-primary hover:bg-primary/90"
+              >
+                Save Changes
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Add Image Modal */}
+      {showAddImage && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle>Add Featured Image</CardTitle>
+              <button onClick={() => setShowAddImage(false)} className="hover:opacity-80">
+                <X className="h-5 w-5" />
+              </button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="img-url">Image URL</Label>
+                <Input
+                  id="img-url"
+                  placeholder="https://example.com/image.jpg"
+                  value={newImageForm.url}
+                  onChange={(e) => setNewImageForm({ ...newImageForm, url: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="img-title">Image Title</Label>
+                <Input
+                  id="img-title"
+                  placeholder="e.g., Team Project, Conference Speaking"
+                  value={newImageForm.title}
+                  onChange={(e) => setNewImageForm({ ...newImageForm, title: e.target.value })}
+                />
+              </div>
+              <Button
+                onClick={handleAddImage}
+                disabled={!newImageForm.url || !newImageForm.title}
+                className="w-full bg-primary hover:bg-primary/90"
+              >
+                Add Image
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Mosque Selection Modal */}
       {showMosqueModal && (
