@@ -1,4 +1,3 @@
-import { Navbar } from "@/components/layout/navbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -148,8 +147,6 @@ export default function MosqueProfile() {
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Navbar />
-
       <div className="container max-w-4xl px-4 md:px-6 py-8">
         {/* Mosque Header */}
         <Card className="border-muted mb-8">

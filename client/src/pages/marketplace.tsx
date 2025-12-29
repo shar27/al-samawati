@@ -1,4 +1,3 @@
-import { Navbar } from "@/components/layout/navbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,8 +26,6 @@ export default function Marketplace() {
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Navbar />
-
       <div className="container px-4 md:px-6 py-8">
         <div className="flex flex-col md:flex-row gap-8">
           

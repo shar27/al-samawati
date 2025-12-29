@@ -1,4 +1,3 @@
-import { Navbar } from "@/components/layout/navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -32,8 +31,6 @@ export default function Messages() {
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Navbar />
-
       <div className="container max-w-6xl px-4 md:px-6 py-8">
         <h1 className="text-3xl font-display font-bold tracking-tight mb-8">Messages</h1>
 

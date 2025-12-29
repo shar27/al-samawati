@@ -1,4 +1,3 @@
-import { Navbar } from "@/components/layout/navbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -96,8 +95,6 @@ export default function Notifications() {
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Navbar />
-
       <div className="container max-w-2xl px-4 md:px-6 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-display font-bold text-foreground mb-2">Notifications</h1>

@@ -1,4 +1,3 @@
-import { Navbar } from "@/components/layout/navbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,8 +8,6 @@ import { MapPin, Clock, MessageSquare, HandHeart, Calendar } from "lucide-react"
 export default function Community() {
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Navbar />
-      
       <div className="container px-4 md:px-6 py-12">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <Badge className="mb-4 bg-secondary/20 text-secondary-foreground hover:bg-secondary/30">Community Hub</Badge>

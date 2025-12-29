@@ -1,4 +1,3 @@
-import { Navbar } from "@/components/layout/navbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,8 +10,6 @@ import patternBg from "@assets/generated_images/subtle_islamic_geometric_pattern
 export default function Home() {
   return (
     <div className="min-h-screen bg-background font-sans">
-      <Navbar />
-
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-16 md:pt-24 lg:pt-32 pb-16">
         <div className="absolute inset-0 z-0">
