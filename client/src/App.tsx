@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ChatProvider } from "@/lib/chat-context";
 import { ChatWidget } from "@/components/chat/chat-widget";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Marketplace from "@/pages/marketplace";
@@ -19,8 +20,21 @@ import JobApplications from "@/pages/job-applications";
 import SavedJobsPage from "@/pages/saved-jobs";
 import Profile from "@/pages/profile";
 import MosqueProfile from "@/pages/mosque-profile";
+import { ReactNode } from "react";
 
 const queryClient = new QueryClient();
+
+function ProtectedRoute({ component: Component }: { component: any }) {
+  const { isAuthenticated } = useAuth();
+  const RedirectHome = () => {
+    if (!isAuthenticated) {
+      window.location.href = "/";
+      return null;
+    }
+    return <Component />;
+  };
+  return <RedirectHome />;
+}
 
 function Router() {
   return (
@@ -29,16 +43,16 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/signup" component={Signup} />
       <Route path="/mosque-signup" component={MosqueSignup} />
-      <Route path="/feed" component={Feed} />
-      <Route path="/messages" component={Messages} />
-      <Route path="/notifications" component={Notifications} />
-      <Route path="/search" component={SearchPage} />
-      <Route path="/job-applications" component={JobApplications} />
-      <Route path="/saved-jobs" component={SavedJobsPage} />
-      <Route path="/profile" component={Profile} />
-      <Route path="/mosque-profile" component={MosqueProfile} />
-      <Route path="/marketplace" component={Marketplace} />
-      <Route path="/community" component={Community} />
+      <Route path="/feed" component={() => <ProtectedRoute component={Feed} />} />
+      <Route path="/messages" component={() => <ProtectedRoute component={Messages} />} />
+      <Route path="/notifications" component={() => <ProtectedRoute component={Notifications} />} />
+      <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
+      <Route path="/job-applications" component={() => <ProtectedRoute component={JobApplications} />} />
+      <Route path="/saved-jobs" component={() => <ProtectedRoute component={SavedJobsPage} />} />
+      <Route path="/profile" component={() => <ProtectedRoute component={Profile} />} />
+      <Route path="/mosque-profile" component={() => <ProtectedRoute component={MosqueProfile} />} />
+      <Route path="/marketplace" component={() => <ProtectedRoute component={Marketplace} />} />
+      <Route path="/community" component={() => <ProtectedRoute component={Community} />} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -47,15 +61,17 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <ChatProvider>
-          <WouterRouter>
-            <Router />
-            <ChatWidget />
-          </WouterRouter>
-          <Toaster />
-        </ChatProvider>
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <ChatProvider>
+            <WouterRouter>
+              <Router />
+              <ChatWidget />
+            </WouterRouter>
+            <Toaster />
+          </ChatProvider>
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

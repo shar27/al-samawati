@@ -5,11 +5,13 @@ import { Label } from "@/components/ui/label";
 import { Link, useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { useState } from "react";
+import { useAuth } from "@/lib/auth-context";
 
 export default function Signup() {
   const [, navigate] = useLocation();
   const { register, handleSubmit, watch } = useForm();
   const [isLoading, setIsLoading] = useState(false);
+  const { login } = useAuth();
   const password = watch("password");
 
   const onSubmit = (data: any) => {
@@ -20,13 +22,14 @@ export default function Signup() {
     setIsLoading(true);
     setTimeout(() => {
       const firstName = data.fullName.split(" ")[0];
-      localStorage.setItem("currentUser", JSON.stringify({
+      const userData = {
         id: 1,
         name: firstName,
         email: data.email,
         title: "Muslim Professional",
         avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
-      }));
+      };
+      login(userData);
       navigate("/feed");
       setIsLoading(false);
     }, 500);

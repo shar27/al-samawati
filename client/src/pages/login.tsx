@@ -5,22 +5,25 @@ import { Label } from "@/components/ui/label";
 import { Link, useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { useState } from "react";
+import { useAuth } from "@/lib/auth-context";
 
 export default function Login() {
   const [, navigate] = useLocation();
   const { register, handleSubmit } = useForm();
   const [isLoading, setIsLoading] = useState(false);
+  const { login } = useAuth();
 
   const onSubmit = (data: any) => {
     setIsLoading(true);
     setTimeout(() => {
-      localStorage.setItem("currentUser", JSON.stringify({
+      const userData = {
         id: 1,
         name: data.email.split("@")[0],
         email: data.email,
         title: "Muslim Professional",
         avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
-      }));
+      };
+      login(userData);
       navigate("/feed");
       setIsLoading(false);
     }, 500);
