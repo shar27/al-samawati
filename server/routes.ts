@@ -36,6 +36,10 @@ export async function registerRoutes(
         return res.status(400).json({ message: "User already exists" });
       }
 
+      if (!password) {
+        return res.status(400).json({ message: "Password is required" });
+      }
+
       // Hash password
       const hashedPassword = await crypto.hash(password);
 

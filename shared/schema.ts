@@ -7,13 +7,19 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
-  password: text("password").notNull(),
+  password: text("password"),
   name: text("name").notNull(),
   title: text("title").notNull(),
   avatar: text("avatar"),
   bio: text("bio"),
   location: text("location"),
   skills: text("skills").array(),
+  googleId: text("google_id").unique(),
+  googleDomain: text("google_domain"),
+  businessName: text("business_name"),
+  businessAddress: text("business_address"),
+  businessPhone: text("business_phone"),
+  businessWebsite: text("business_website"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
