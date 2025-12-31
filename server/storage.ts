@@ -26,6 +26,8 @@ export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUsers(limit?: number, offset?: number): Promise<User[]>;
+  searchUsers(query: string): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
   
@@ -156,6 +158,14 @@ export class DrizzleStorage implements IStorage {
   async updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined> {
     const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
     return user;
+  }
+
+  async getUsers(limit: number = 50, offset: number = 0): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt)).limit(limit).offset(offset);
+  }
+
+  async searchUsers(query: string): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt)).limit(50);
   }
 
   // Post operations

@@ -20,6 +20,7 @@ import JobApplications from "@/pages/job-applications";
 import SavedJobsPage from "@/pages/saved-jobs";
 import Profile from "@/pages/profile";
 import MosqueProfile from "@/pages/mosque-profile";
+import Fundraising from "@/pages/fundraising";
 import { ReactNode } from "react";
 
 const queryClient = new QueryClient();
@@ -53,6 +54,7 @@ function Router() {
       <Route path="/mosque-profile" component={() => <ProtectedRoute component={MosqueProfile} />} />
       <Route path="/marketplace" component={() => <ProtectedRoute component={Marketplace} />} />
       <Route path="/community" component={() => <ProtectedRoute component={Community} />} />
+      <Route path="/fundraising" component={() => <ProtectedRoute component={Fundraising} />} />
       <Route component={NotFound} />
     </Switch>
   );

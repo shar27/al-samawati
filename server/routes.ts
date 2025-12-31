@@ -97,7 +97,19 @@ export async function registerRoutes(
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
       const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
       const posts = await storage.getPosts(limit, offset);
-      res.json(posts);
+      
+      // Enrich posts with author info
+      const postsWithAuthors = await Promise.all(
+        posts.map(async (post) => {
+          const author = await storage.getUser(post.authorId);
+          return {
+            ...post,
+            author: author ? { id: author.id, name: author.name, title: author.title, avatar: author.avatar } : null,
+          };
+        })
+      );
+      
+      res.json(postsWithAuthors);
     } catch (error) {
       next(error);
     }
@@ -152,7 +164,19 @@ export async function registerRoutes(
   app.get("/api/posts/:postId/comments", async (req, res, next) => {
     try {
       const comments = await storage.getCommentsByPost(req.params.postId);
-      res.json(comments);
+      
+      // Enrich comments with author info
+      const commentsWithAuthors = await Promise.all(
+        comments.map(async (comment) => {
+          const author = await storage.getUser(comment.authorId);
+          return {
+            ...comment,
+            author: author ? { id: author.id, name: author.name, title: author.title, avatar: author.avatar } : null,
+          };
+        })
+      );
+      
+      res.json(commentsWithAuthors);
     } catch (error) {
       next(error);
     }
@@ -653,6 +677,91 @@ export async function registerRoutes(
     try {
       const donations = await storage.getDonationsByDonor(req.user!.id);
       res.json(donations);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Conversation routes
+  app.get("/api/conversations", requireAuth, async (req, res, next) => {
+    try {
+      const conversations = await storage.getUserConversations(req.user!.id);
+      
+      // Enrich with participant info
+      const enriched = await Promise.all(
+        conversations.map(async (conv) => {
+          const otherUserId = conv.participant1Id === req.user!.id 
+            ? conv.participant2Id 
+            : conv.participant1Id;
+          const otherUser = await storage.getUser(otherUserId);
+          const messages = await storage.getMessagesByConversation(conv.id);
+          const lastMessage = messages[0];
+          
+          return {
+            ...conv,
+            otherUser: otherUser ? { id: otherUser.id, name: otherUser.name, avatar: otherUser.avatar, title: otherUser.title } : null,
+            lastMessage,
+            unreadCount: messages.filter(m => !m.read && m.senderId !== req.user!.id).length,
+          };
+        })
+      );
+      
+      res.json(enriched);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/conversations/:id/messages", requireAuth, async (req, res, next) => {
+    try {
+      const conversation = await storage.getConversation(req.params.id);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+      
+      // Verify user is a participant
+      if (conversation.participant1Id !== req.user!.id && conversation.participant2Id !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const messages = await storage.getMessagesByConversation(req.params.id);
+      res.json(messages);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/conversations", requireAuth, async (req, res, next) => {
+    try {
+      const { recipientId } = req.body;
+      if (!recipientId) {
+        return res.status(400).json({ message: "Recipient ID required" });
+      }
+      
+      // Check if conversation exists
+      let conversation = await storage.getConversationByParticipants(req.user!.id, recipientId);
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          participant1Id: req.user!.id,
+          participant2Id: recipientId,
+        });
+      }
+      
+      res.json(conversation);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Users search for starting conversations
+  app.get("/api/users/search", requireAuth, async (req, res, next) => {
+    try {
+      const users = await storage.getUsers(20);
+      // Filter out current user and return minimal info
+      const filtered = users
+        .filter(u => u.id !== req.user!.id)
+        .map(u => ({ id: u.id, name: u.name, title: u.title, avatar: u.avatar }));
+      res.json(filtered);
     } catch (error) {
       next(error);
     }

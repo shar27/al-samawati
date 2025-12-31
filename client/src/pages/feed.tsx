@@ -4,107 +4,41 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Heart, MessageCircle, Share2, Image as ImageIcon, Link as LinkIcon, FileText, Linkedin, Bell, MessageSquare, Users, Settings, Video } from "lucide-react";
+import { Heart, MessageCircle, Share2, Image as ImageIcon, Link as LinkIcon, FileText, Bell, MessageSquare, Users, Settings, Video, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth-context";
+import { postsAPI, commentsAPI, reactionsAPI } from "@/lib/api";
+
+interface Author {
+  id: string;
+  name: string;
+  title: string;
+  avatar: string | null;
+}
 
 interface Comment {
-  id: number;
-  authorName: string;
-  authorAvatar: string;
+  id: string;
+  authorId: string;
   content: string;
-  timestamp: string;
+  createdAt: string;
+  author?: Author;
 }
 
 interface Post {
-  id: number;
-  author: {
-    name: string;
-    title: string;
-    avatar: string;
-  };
-  timestamp: string;
+  id: string;
+  authorId: string;
   content: string;
-  engagement: {
-    likes: number;
-    comments: number;
-    shares: number;
-  };
-  liked?: boolean;
-  commentList?: Comment[];
+  imageUrl?: string | null;
+  createdAt: string;
+  author?: Author;
+  comments: Comment[];
+  reactions: { id: string; userId: string; type: string }[];
+  likeCount: number;
+  commentCount: number;
+  liked: boolean;
 }
-
-const INITIAL_POSTS: Post[] = [
-  {
-    id: 1,
-    author: {
-      name: "Fatima Zahra",
-      title: "Educational Consultant • Founder",
-      avatar: "https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
-    },
-    timestamp: "2 hours ago",
-    content: "Excited to announce that we're launching a new scholarship program for underprivileged Muslim youth interested in STEM. If you know anyone who could benefit, please share. Together, we can build a more equitable future for our Ummah. 🌟",
-    engagement: {
-      likes: 247,
-      comments: 2,
-      shares: 18
-    },
-    liked: false,
-    commentList: [
-      {
-        id: 1,
-        authorName: "Ahmed Hassan",
-        authorAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80",
-        content: "This is amazing! We need more initiatives like this.",
-        timestamp: "1 hour ago"
-      }
-    ]
-  },
-  {
-    id: 2,
-    author: {
-      name: "Ahmed Hassan",
-      title: "Senior Full Stack Developer",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
-    },
-    timestamp: "5 hours ago",
-    content: "Just finished a beautiful project for a local charity organization. Alhamdulillah, it's amazing to use my skills to serve the community. If you need web development work and want to work with someone who prioritizes ethical practices, let's connect!",
-    engagement: {
-      likes: 189,
-      comments: 1,
-      shares: 12
-    },
-    liked: false,
-    commentList: []
-  },
-  {
-    id: 3,
-    author: {
-      name: "Yusuf Al-Fayed",
-      title: "Legal Consultant • Islamic Finance Expert",
-      avatar: "https://images.unsplash.com/photo-1556157382-97eda2d62296?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
-    },
-    timestamp: "1 day ago",
-    content: "Starting a weekly Q&A series on Islamic financing principles for entrepreneurs. Many Muslims want to start businesses but are unsure how to ensure they're halal-compliant. Looking forward to breaking down complex concepts into simple, actionable guidance.",
-    engagement: {
-      likes: 412,
-      comments: 0,
-      shares: 34
-    },
-    liked: false,
-    commentList: []
-  }
-];
-
-const MOCK_NOTIFICATIONS = [
-  { id: 1, type: "like", user: "Aisha Khan", icon: "❤️" },
-  { id: 2, type: "comment", user: "Omar Ibrahim", icon: "💬" },
-  { id: 3, type: "follow", user: "Zainab Ali", icon: "👤" },
-  { id: 4, type: "application", user: "New job application", icon: "💼" },
-  { id: 5, type: "endorsement", user: "You were endorsed for React", icon: "⭐" },
-];
 
 const MOCK_GROUPS = [
   { id: 1, name: "Tech & Innovation", members: "12.5K" },
@@ -114,40 +48,73 @@ const MOCK_GROUPS = [
 ];
 
 export default function Feed() {
-  const [posts, setPosts] = useState<Post[]>(INITIAL_POSTS);
+  const { user } = useAuth();
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
   const [postContent, setPostContent] = useState("");
-  const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set());
-  const [commentInputs, setCommentInputs] = useState<{ [key: number]: string }>({});
+  const [posting, setPosting] = useState(false);
+  const [expandedComments, setExpandedComments] = useState<Set<string>>(new Set());
+  const [commentInputs, setCommentInputs] = useState<{ [key: string]: string }>({});
   const [showLinkedinShare, setShowLinkedinShare] = useState(false);
   const [sharePostContent, setSharePostContent] = useState("");
-  const [currentUser] = useState(() => {
-    const user = localStorage.getItem("currentUser");
-    return user ? JSON.parse(user) : null;
-  });
 
-  const handleCreatePost = () => {
-    if (!postContent.trim() || !currentUser) return;
+  useEffect(() => {
+    loadPosts();
+  }, []);
 
-    const newPost: Post = {
-      id: posts.length + 1,
-      author: {
-        name: currentUser.name,
-        title: currentUser.title,
-        avatar: currentUser.avatar
-      },
-      timestamp: "now",
-      content: postContent,
-      engagement: {
-        likes: 0,
-        comments: 0,
-        shares: 0
-      },
-      liked: false,
-      commentList: []
-    };
+  const loadPosts = async () => {
+    try {
+      setLoading(true);
+      const data = await postsAPI.getAll();
+      const postsWithDetails = await Promise.all(
+        data.map(async (post: any) => {
+          const [comments, reactions] = await Promise.all([
+            commentsAPI.getByPost(post.id).catch(() => []),
+            reactionsAPI.getByPost(post.id).catch(() => []),
+          ]);
+          return {
+            ...post,
+            comments,
+            reactions,
+            likeCount: reactions.length,
+            commentCount: comments.length,
+            liked: user ? reactions.some((r: any) => r.userId === user.id) : false,
+          };
+        })
+      );
+      setPosts(postsWithDetails);
+    } catch (error) {
+      console.error("Failed to load posts:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    setPosts([newPost, ...posts]);
-    setPostContent("");
+  const handleCreatePost = async () => {
+    if (!postContent.trim() || !user) return;
+
+    try {
+      setPosting(true);
+      const newPost = await postsAPI.create(postContent);
+      setPosts([
+        {
+          ...newPost,
+          author: { id: user.id, name: user.name, title: user.title, avatar: user.avatar },
+          comments: [],
+          reactions: [],
+          likeCount: 0,
+          commentCount: 0,
+          liked: false,
+        },
+        ...posts,
+      ]);
+      setPostContent("");
+    } catch (error) {
+      console.error("Failed to create post:", error);
+      alert("Failed to create post. Please try again.");
+    } finally {
+      setPosting(false);
+    }
   };
 
   const handleShareToLinkedin = (content: string) => {
@@ -155,22 +122,28 @@ export default function Feed() {
     setShowLinkedinShare(true);
   };
 
-  const toggleLike = (postId: number) => {
-    setPosts(posts.map(post => 
-      post.id === postId 
-        ? {
+  const toggleLike = async (postId: string) => {
+    if (!user) return;
+
+    try {
+      await reactionsAPI.toggle(postId, "like");
+      setPosts(posts.map(post => {
+        if (post.id === postId) {
+          const wasLiked = post.liked;
+          return {
             ...post,
-            liked: !post.liked,
-            engagement: {
-              ...post.engagement,
-              likes: post.liked ? post.engagement.likes - 1 : post.engagement.likes + 1
-            }
-          }
-        : post
-    ));
+            liked: !wasLiked,
+            likeCount: wasLiked ? post.likeCount - 1 : post.likeCount + 1,
+          };
+        }
+        return post;
+      }));
+    } catch (error) {
+      console.error("Failed to toggle like:", error);
+    }
   };
 
-  const toggleCommentSection = (postId: number) => {
+  const toggleCommentSection = (postId: string) => {
     const newExpanded = new Set(expandedComments);
     if (newExpanded.has(postId)) {
       newExpanded.delete(postId);
@@ -180,33 +153,41 @@ export default function Feed() {
     setExpandedComments(newExpanded);
   };
 
-  const handleAddComment = (postId: number) => {
+  const handleAddComment = async (postId: string) => {
     const commentText = commentInputs[postId]?.trim();
-    if (!commentText || !currentUser) return;
+    if (!commentText || !user) return;
 
-    setPosts(posts.map(post => {
-      if (post.id === postId) {
-        const newComment: Comment = {
-          id: (post.commentList?.length || 0) + 1,
-          authorName: currentUser.name,
-          authorAvatar: currentUser.avatar,
-          content: commentText,
-          timestamp: "now"
-        };
+    try {
+      const newComment = await commentsAPI.create(postId, commentText);
+      setPosts(posts.map(post => {
+        if (post.id === postId) {
+          return {
+            ...post,
+            comments: [...post.comments, { ...newComment, author: { id: user.id, name: user.name, title: user.title, avatar: user.avatar } }],
+            commentCount: post.commentCount + 1,
+          };
+        }
+        return post;
+      }));
+      setCommentInputs({ ...commentInputs, [postId]: "" });
+    } catch (error) {
+      console.error("Failed to add comment:", error);
+    }
+  };
 
-        return {
-          ...post,
-          commentList: [...(post.commentList || []), newComment],
-          engagement: {
-            ...post.engagement,
-            comments: post.engagement.comments + 1
-          }
-        };
-      }
-      return post;
-    }));
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
 
-    setCommentInputs({ ...commentInputs, [postId]: "" });
+    if (diffMins < 1) return "just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
   };
 
   return (
@@ -216,14 +197,14 @@ export default function Feed() {
         <div className="container max-w-7xl mx-auto flex items-center justify-between">
           <h1 className="text-2xl font-display font-bold text-primary">UmmahConnect</h1>
           <div className="flex items-center gap-4">
-            <button className="p-2 hover:bg-muted rounded-full transition relative">
+            <button className="p-2 hover:bg-muted rounded-full transition relative" data-testid="button-notifications">
               <Bell className="h-5 w-5" />
               <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
             </button>
-            <button className="p-2 hover:bg-muted rounded-full transition">
+            <button className="p-2 hover:bg-muted rounded-full transition" data-testid="button-messages">
               <MessageSquare className="h-5 w-5" />
             </button>
-            <button className="p-2 hover:bg-muted rounded-full transition">
+            <button className="p-2 hover:bg-muted rounded-full transition" data-testid="button-settings">
               <Settings className="h-5 w-5" />
             </button>
           </div>
@@ -232,22 +213,22 @@ export default function Feed() {
 
       {/* 3-Column Layout */}
       <div className="container max-w-7xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
           {/* LEFT SIDEBAR - Profile & Groups */}
-          <div className="col-span-3 space-y-4">
+          <div className="lg:col-span-3 space-y-4">
             {/* Profile Card */}
             <Card className="border-muted overflow-hidden">
               <div className="h-24 bg-gradient-to-r from-primary to-secondary"></div>
               <CardContent className="p-4 relative">
                 <div className="flex flex-col items-center -mt-12 mb-4">
                   <Avatar className="h-20 w-20 border-4 border-background">
-                    <AvatarImage src={currentUser?.avatar} />
-                    <AvatarFallback>{currentUser?.name?.[0]}</AvatarFallback>
+                    <AvatarImage src={user?.avatar || undefined} />
+                    <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
                   </Avatar>
                 </div>
-                <h3 className="font-bold text-center">{currentUser?.name}</h3>
-                <p className="text-xs text-muted-foreground text-center">{currentUser?.title}</p>
+                <h3 className="font-bold text-center" data-testid="text-username">{user?.name}</h3>
+                <p className="text-xs text-muted-foreground text-center">{user?.title}</p>
                 <Separator className="my-3" />
                 <div className="grid grid-cols-2 gap-2 text-center text-xs">
                   <div>
@@ -259,7 +240,7 @@ export default function Feed() {
                     <p className="text-muted-foreground">Following</p>
                   </div>
                 </div>
-                <Button className="w-full mt-4 bg-primary hover:bg-primary/90">View Profile</Button>
+                <Button className="w-full mt-4 bg-primary hover:bg-primary/90" data-testid="button-view-profile">View Profile</Button>
               </CardContent>
             </Card>
 
@@ -273,7 +254,7 @@ export default function Feed() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {MOCK_GROUPS.map((group) => (
-                  <button key={group.id} className="w-full text-left hover:bg-muted p-2 rounded transition">
+                  <button key={group.id} className="w-full text-left hover:bg-muted p-2 rounded transition" data-testid={`button-group-${group.id}`}>
                     <p className="text-sm font-medium">{group.name}</p>
                     <p className="text-xs text-muted-foreground">{group.members} members</p>
                   </button>
@@ -284,14 +265,14 @@ export default function Feed() {
           </div>
 
           {/* CENTER - FEED */}
-          <div className="col-span-6 space-y-6">
+          <div className="lg:col-span-6 space-y-6">
             {/* Create Post Card */}
             <Card className="border-muted">
               <CardContent className="p-6">
                 <div className="flex gap-4">
                   <Avatar className="h-12 w-12 shrink-0">
-                    <AvatarImage src={currentUser?.avatar} />
-                    <AvatarFallback>{currentUser?.name?.[0]}</AvatarFallback>
+                    <AvatarImage src={user?.avatar || undefined} />
+                    <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
                   </Avatar>
                   <div className="flex-1 space-y-3">
                     <Textarea
@@ -299,6 +280,7 @@ export default function Feed() {
                       className="resize-none min-h-[100px] focus-visible:ring-primary"
                       value={postContent}
                       onChange={(e) => setPostContent(e.target.value)}
+                      data-testid="input-post-content"
                     />
                     <div className="flex items-center justify-between">
                       <div className="flex gap-2">
@@ -317,17 +299,19 @@ export default function Feed() {
                           variant="outline" 
                           size="sm"
                           className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
-                          onClick={() => alert("Starting Live Stream... (Requires Backend Upgrade)")}
+                          onClick={() => alert("Live streaming coming soon!")}
+                          data-testid="button-go-live"
                         >
                           <Video className="h-4 w-4 mr-2" />
                           Go Live
                         </Button>
                         <Button 
                           onClick={handleCreatePost}
-                          disabled={!postContent.trim()}
+                          disabled={!postContent.trim() || posting}
                           className="px-6 bg-primary hover:bg-primary/90 text-white"
+                          data-testid="button-create-post"
                         >
-                          Post
+                          {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post"}
                         </Button>
                       </div>
                     </div>
@@ -364,36 +348,57 @@ export default function Feed() {
               </div>
             </div>
 
-            {/* Posts Feed with Infinite Scroll */}
-            <div className="space-y-6" style={{ maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }}>
+            {/* Loading State */}
+            {loading && (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            )}
+
+            {/* Empty State */}
+            {!loading && posts.length === 0 && (
+              <Card className="border-muted">
+                <CardContent className="p-12 text-center">
+                  <MessageCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <h3 className="font-bold text-lg mb-2">No posts yet</h3>
+                  <p className="text-muted-foreground">Be the first to share something with the community!</p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Posts Feed */}
+            <div className="space-y-6">
               {posts.map((post) => (
-                <Card key={post.id} className="border-muted hover:border-primary/30 transition-colors">
+                <Card key={post.id} className="border-muted hover:border-primary/30 transition-colors" data-testid={`card-post-${post.id}`}>
                   <CardContent className="p-6">
                     <div className="flex gap-4 mb-4">
                       <Avatar className="h-12 w-12 shrink-0">
-                        <AvatarImage src={post.author.avatar} />
-                        <AvatarFallback>{post.author.name[0]}</AvatarFallback>
+                        <AvatarImage src={post.author?.avatar || undefined} />
+                        <AvatarFallback>{post.author?.name?.[0] || "U"}</AvatarFallback>
                       </Avatar>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
                           <div>
-                            <h3 className="font-bold text-foreground">{post.author.name}</h3>
-                            <p className="text-xs text-muted-foreground">{post.author.title}</p>
+                            <h3 className="font-bold text-foreground">{post.author?.name || "Unknown User"}</h3>
+                            <p className="text-xs text-muted-foreground">{post.author?.title}</p>
                           </div>
-                          <span className="text-xs text-muted-foreground whitespace-nowrap ml-2">{post.timestamp}</span>
+                          <span className="text-xs text-muted-foreground whitespace-nowrap ml-2">{formatDate(post.createdAt)}</span>
                         </div>
                       </div>
                     </div>
 
                     <p className="text-foreground leading-relaxed mb-4 whitespace-pre-wrap">{post.content}</p>
 
+                    {post.imageUrl && (
+                      <img src={post.imageUrl} alt="Post image" className="rounded-lg w-full mb-4" />
+                    )}
+
                     <Separator className="my-4" />
 
                     <div className="flex justify-between text-xs text-muted-foreground mb-4">
-                      <span>{post.engagement.likes} likes</span>
+                      <span>{post.likeCount} likes</span>
                       <div className="flex gap-4">
-                        <span>{post.engagement.comments} comments</span>
-                        <span>{post.engagement.shares} shares</span>
+                        <span>{post.commentCount} comments</span>
                       </div>
                     </div>
 
@@ -407,6 +412,7 @@ export default function Feed() {
                             ? 'text-red-500 hover:bg-red-50' 
                             : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                         }`}
+                        data-testid={`button-like-${post.id}`}
                       >
                         <Heart className={`h-4 w-4 ${post.liked ? 'fill-red-500' : ''}`} />
                         <span className="text-sm font-medium">Like</span>
@@ -414,6 +420,7 @@ export default function Feed() {
                       <button 
                         onClick={() => toggleCommentSection(post.id)}
                         className="flex items-center gap-2 px-3 py-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition"
+                        data-testid={`button-comment-${post.id}`}
                       >
                         <MessageCircle className="h-4 w-4" />
                         <span className="text-sm font-medium">Comment</span>
@@ -421,68 +428,60 @@ export default function Feed() {
                       <button 
                         onClick={() => handleShareToLinkedin(post.content)}
                         className="flex items-center gap-2 px-3 py-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition"
+                        data-testid={`button-share-${post.id}`}
                       >
-                        <Linkedin className="h-4 w-4" />
-                        <span className="text-sm font-medium">LinkedIn</span>
+                        <Share2 className="h-4 w-4" />
+                        <span className="text-sm font-medium">Share</span>
                       </button>
                     </div>
 
                     {/* Comments Section */}
                     {expandedComments.has(post.id) && (
-                      <>
-                        <Separator className="my-4" />
-                        <div className="space-y-4">
-                          {/* Existing Comments */}
-                          {post.commentList && post.commentList.length > 0 && (
-                            <div className="space-y-3 mb-4">
-                              {post.commentList.map((comment) => (
-                                <div key={comment.id} className="flex gap-3">
-                                  <Avatar className="h-8 w-8 shrink-0">
-                                    <AvatarImage src={comment.authorAvatar} />
-                                    <AvatarFallback>{comment.authorName[0]}</AvatarFallback>
-                                  </Avatar>
-                                  <div className="flex-1">
-                                    <div className="bg-muted rounded-lg px-3 py-2">
-                                      <p className="font-medium text-sm">{comment.authorName}</p>
-                                      <p className="text-sm text-foreground">{comment.content}</p>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground mt-1">{comment.timestamp}</p>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Add Comment */}
-                          <div className="flex gap-3">
-                            <Avatar className="h-8 w-8 shrink-0">
-                              <AvatarImage src={currentUser?.avatar} />
-                              <AvatarFallback>{currentUser?.name?.[0]}</AvatarFallback>
+                      <div className="space-y-4 pt-4 border-t border-muted">
+                        {/* Existing Comments */}
+                        {post.comments.map((comment) => (
+                          <div key={comment.id} className="flex gap-3">
+                            <Avatar className="h-8 w-8">
+                              <AvatarImage src={comment.author?.avatar || undefined} />
+                              <AvatarFallback>{comment.author?.name?.[0] || "U"}</AvatarFallback>
                             </Avatar>
-                            <div className="flex-1 flex gap-2">
-                              <Input
-                                placeholder="Write a comment..."
-                                value={commentInputs[post.id] || ""}
-                                onChange={(e) => setCommentInputs({ ...commentInputs, [post.id]: e.target.value })}
-                                onKeyPress={(e) => {
-                                  if (e.key === "Enter") {
-                                    handleAddComment(post.id);
-                                  }
-                                }}
-                                className="h-9"
-                              />
-                              <Button
-                                size="sm"
-                                onClick={() => handleAddComment(post.id)}
-                                disabled={!commentInputs[post.id]?.trim()}
-                                className="bg-primary hover:bg-primary/90 text-white px-4"
-                              >
-                                Post
-                              </Button>
+                            <div className="flex-1 bg-muted rounded-lg p-3">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-sm">{comment.author?.name || "User"}</span>
+                                <span className="text-xs text-muted-foreground">{formatDate(comment.createdAt)}</span>
+                              </div>
+                              <p className="text-sm mt-1">{comment.content}</p>
                             </div>
                           </div>
+                        ))}
+
+                        {/* Add Comment */}
+                        <div className="flex gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={user?.avatar || undefined} />
+                            <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Write a comment..."
+                              className="flex-1 bg-muted rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                              value={commentInputs[post.id] || ""}
+                              onChange={(e) => setCommentInputs({ ...commentInputs, [post.id]: e.target.value })}
+                              onKeyDown={(e) => e.key === "Enter" && handleAddComment(post.id)}
+                              data-testid={`input-comment-${post.id}`}
+                            />
+                            <Button 
+                              size="sm" 
+                              onClick={() => handleAddComment(post.id)}
+                              disabled={!commentInputs[post.id]?.trim()}
+                              data-testid={`button-submit-comment-${post.id}`}
+                            >
+                              Post
+                            </Button>
+                          </div>
                         </div>
-                      </>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
@@ -490,46 +489,53 @@ export default function Feed() {
             </div>
           </div>
 
-          {/* RIGHT SIDEBAR - Notifications & Quick Links */}
-          <div className="col-span-3 space-y-4">
+          {/* RIGHT SIDEBAR - Notifications & Trending */}
+          <div className="lg:col-span-3 space-y-4">
             {/* Notifications Card */}
             <Card className="border-muted">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <Bell className="h-4 w-4" />
-                  Updates
+                  Notifications
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {MOCK_NOTIFICATIONS.map((notif) => (
-                  <button key={notif.id} className="w-full text-left hover:bg-muted p-2 rounded transition">
-                    <p className="text-sm">{notif.icon} {notif.user}</p>
-                    <p className="text-xs text-muted-foreground">a few moments ago</p>
-                  </button>
-                ))}
-                <Button variant="outline" className="w-full">View All</Button>
+                <div className="flex items-center gap-3 p-2 hover:bg-muted rounded transition cursor-pointer">
+                  <span className="text-lg">❤️</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm truncate"><strong>Aisha Khan</strong> liked your post</p>
+                    <p className="text-xs text-muted-foreground">2 hours ago</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 p-2 hover:bg-muted rounded transition cursor-pointer">
+                  <span className="text-lg">💬</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm truncate"><strong>Omar Ibrahim</strong> commented on your post</p>
+                    <p className="text-xs text-muted-foreground">5 hours ago</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 p-2 hover:bg-muted rounded transition cursor-pointer">
+                  <span className="text-lg">👤</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm truncate"><strong>Zainab Ali</strong> started following you</p>
+                    <p className="text-xs text-muted-foreground">1 day ago</p>
+                  </div>
+                </div>
+                <Button variant="outline" className="w-full mt-2">View All</Button>
               </CardContent>
             </Card>
 
-            {/* Suggestions Card */}
+            {/* Trending Topics */}
             <Card className="border-muted">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">People You May Know</CardTitle>
+                <CardTitle className="text-base">Trending Topics</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={`https://images.unsplash.com/photo-${1500000000000 + i}?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80`} />
-                      <AvatarFallback>U{i}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium truncate">Professional {i}</p>
-                      <p className="text-xs text-muted-foreground truncate">Tech Expert</p>
-                    </div>
-                    <Button size="sm" variant="outline">+</Button>
-                  </div>
-                ))}
+              <CardContent className="space-y-2">
+                <Badge variant="secondary" className="mr-2 mb-2">#IslamicFinance</Badge>
+                <Badge variant="secondary" className="mr-2 mb-2">#TechForGood</Badge>
+                <Badge variant="secondary" className="mr-2 mb-2">#MuslimEntrepreneurs</Badge>
+                <Badge variant="secondary" className="mr-2 mb-2">#Halal</Badge>
+                <Badge variant="secondary" className="mr-2 mb-2">#CareerGrowth</Badge>
               </CardContent>
             </Card>
           </div>
@@ -538,13 +544,10 @@ export default function Feed() {
 
       {/* LinkedIn Share Modal */}
       {showLinkedinShare && (
-        <ShareToLinkedin
+        <ShareToLinkedin 
           postContent={sharePostContent}
           onClose={() => setShowLinkedinShare(false)}
-          onShare={() => {
-            setShowLinkedinShare(false);
-            alert("Post shared to LinkedIn! (Demo: In production, this would use LinkedIn API)");
-          }}
+          onShare={() => setShowLinkedinShare(false)}
         />
       )}
     </div>
