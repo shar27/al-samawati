@@ -1,8 +1,12 @@
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Search, Star, ShieldCheck, HeartHandshake, Users, ArrowRight, CheckCircle2 } from "lucide-react";
+import { PROFESSIONALS, CATEGORIES } from "@/lib/constants";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
 import { useEffect } from "react";
-import { CheckCircle2, Users, Briefcase, MessageSquare, Shield } from "lucide-react";
+import heroImage from "@assets/generated_images/flat_vector_illustration_of_muslim_professionals_in_undraw_style.png";
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
@@ -45,9 +49,9 @@ export default function Home() {
       <section className="container mx-auto px-4 md:px-6 py-20 md:py-32">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           {/* Left Side */}
-          <div className="space-y-8">
+          <div className="space-y-8 order-2 lg:order-1">
             <div className="space-y-4">
-              <h1 className="text-5xl md:text-6xl font-display font-bold tracking-tight">
+              <h1 className="text-5xl md:text-6xl font-display font-bold tracking-tight text-foreground">
                 Welcome to your professional community
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed">
@@ -75,55 +79,13 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Right Side - Feature Cards */}
-          <div className="space-y-4">
-            <div className="bg-card border border-muted rounded-lg p-6 hover:border-primary/50 transition-colors">
-              <div className="flex gap-4">
-                <div className="p-3 rounded-lg bg-primary/10 text-primary h-fit">
-                  <Users className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Professional Network</h3>
-                  <p className="text-muted-foreground">Connect with verified Muslim professionals and businesses</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-card border border-muted rounded-lg p-6 hover:border-primary/50 transition-colors">
-              <div className="flex gap-4">
-                <div className="p-3 rounded-lg bg-secondary/10 text-secondary h-fit">
-                  <Briefcase className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Job Marketplace</h3>
-                  <p className="text-muted-foreground">Post, find, and apply for opportunities in your field</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-card border border-muted rounded-lg p-6 hover:border-primary/50 transition-colors">
-              <div className="flex gap-4">
-                <div className="p-3 rounded-lg bg-primary/10 text-primary h-fit">
-                  <MessageSquare className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Direct Messaging</h3>
-                  <p className="text-muted-foreground">Communicate directly with professionals and mosques</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-card border border-muted rounded-lg p-6 hover:border-primary/50 transition-colors">
-              <div className="flex gap-4">
-                <div className="p-3 rounded-lg bg-secondary/10 text-secondary h-fit">
-                  <Shield className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Ethical Community</h3>
-                  <p className="text-muted-foreground">Built on Islamic values and ethical business practices</p>
-                </div>
-              </div>
-            </div>
+          {/* Right Side - Hero Image */}
+          <div className="order-1 lg:order-2 flex justify-center lg:justify-end">
+            <img 
+              src={heroImage} 
+              alt="Muslim professionals collaborating" 
+              className="w-full max-w-lg object-contain drop-shadow-xl hover:scale-105 transition-transform duration-500"
+            />
           </div>
         </div>
       </section>

@@ -1,4 +1,5 @@
 import { ShareToLinkedin } from "@/components/share-to-linkedin";
+import { LiveStreamCard } from "@/components/live-stream-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -6,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Heart, MessageCircle, Share2, Image as ImageIcon, Link as LinkIcon, FileText, Linkedin, Bell, MessageSquare, Users, Settings } from "lucide-react";
+import { Heart, MessageCircle, Share2, Image as ImageIcon, Link as LinkIcon, FileText, Linkedin, Bell, MessageSquare, Users, Settings, Video } from "lucide-react";
 import { useState, useEffect } from "react";
 
 interface Comment {
@@ -311,18 +312,57 @@ export default function Feed() {
                           <FileText className="h-5 w-5" />
                         </button>
                       </div>
-                      <Button 
-                        onClick={handleCreatePost}
-                        disabled={!postContent.trim()}
-                        className="px-6 bg-primary hover:bg-primary/90 text-white"
-                      >
-                        Post
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                          onClick={() => alert("Starting Live Stream... (Requires Backend Upgrade)")}
+                        >
+                          <Video className="h-4 w-4 mr-2" />
+                          Go Live
+                        </Button>
+                        <Button 
+                          onClick={handleCreatePost}
+                          disabled={!postContent.trim()}
+                          className="px-6 bg-primary hover:bg-primary/90 text-white"
+                        >
+                          Post
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
               </CardContent>
             </Card>
+
+            {/* Live Streams Section */}
+            <div className="flex gap-4 overflow-x-auto pb-2 -mx-2 px-2 snap-x">
+              <div className="min-w-[300px] snap-center">
+                <LiveStreamCard 
+                  streamer={{
+                    name: "Sheikh Ahmed",
+                    title: "Imam & Scholar",
+                    avatar: "https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
+                  }}
+                  viewerCount={1240}
+                  title="Weekly Tafseer Session: Surah Al-Kahf"
+                  thumbnail="https://images.unsplash.com/photo-1609599006353-e629aaabfeae?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80"
+                />
+              </div>
+              <div className="min-w-[300px] snap-center">
+                <LiveStreamCard 
+                  streamer={{
+                    name: "Tech Meetup Group",
+                    title: "Community Event",
+                    avatar: "https://images.unsplash.com/photo-1556157382-97eda2d62296?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
+                  }}
+                  viewerCount={85}
+                  title="Halal Fintech: Future Trends Panel"
+                  thumbnail="https://images.unsplash.com/photo-1543269865-cbf427effbad?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80"
+                />
+              </div>
+            </div>
 
             {/* Posts Feed with Infinite Scroll */}
             <div className="space-y-6" style={{ maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }}>
