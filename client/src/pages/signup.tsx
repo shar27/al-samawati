@@ -11,28 +11,24 @@ export default function Signup() {
   const [, navigate] = useLocation();
   const { register, handleSubmit, watch } = useForm();
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuth();
+  const { signup } = useAuth();
   const password = watch("password");
 
-  const onSubmit = (data: any) => {
+  const onSubmit = async (data: any) => {
     if (data.password !== data.confirmPassword) {
+      alert("Passwords do not match");
       return;
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      const firstName = data.fullName.split(" ")[0];
-      const userData = {
-        id: 1,
-        name: firstName,
-        email: data.email,
-        title: "Muslim Professional",
-        avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
-      };
-      login(userData);
+    try {
+      await signup(data.email, data.password, data.fullName, "Muslim Professional");
       navigate("/feed");
+    } catch (error: any) {
+      alert(error.message || "Signup failed");
+    } finally {
       setIsLoading(false);
-    }, 500);
+    }
   };
 
   return (

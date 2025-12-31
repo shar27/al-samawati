@@ -13,20 +13,16 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
 
-  const onSubmit = (data: any) => {
+  const onSubmit = async (data: any) => {
     setIsLoading(true);
-    setTimeout(() => {
-      const userData = {
-        id: 1,
-        name: data.email.split("@")[0],
-        email: data.email,
-        title: "Muslim Professional",
-        avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"
-      };
-      login(userData);
+    try {
+      await login(data.email, data.password);
       navigate("/feed");
+    } catch (error: any) {
+      alert(error.message || "Login failed");
+    } finally {
       setIsLoading(false);
-    }, 500);
+    }
   };
 
   return (
