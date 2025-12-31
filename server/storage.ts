@@ -13,8 +13,12 @@ import {
   type Advertiser, type InsertAdvertiser,
   type AdCampaign, type InsertAdCampaign,
   type AdCreative, type InsertAdCreative,
+  type Mosque, type InsertMosque,
+  type MosqueMembership, type InsertMosqueMembership,
+  type FundraisingCampaign, type InsertFundraisingCampaign,
+  type Donation, type InsertDonation,
   users, posts, comments, reactions, jobs, jobApplications, savedJobs, conversations, messages, liveStreams,
-  advertisers, adCampaigns, adCreatives
+  advertisers, adCampaigns, adCreatives, mosques, mosqueMemberships, fundraisingCampaigns, donations
 } from "@shared/schema";
 import { eq, and, desc, or, lte, gte, sql } from "drizzle-orm";
 
@@ -100,6 +104,36 @@ export interface IStorage {
   getActiveAdsForSidebar(limit?: number): Promise<AdCreative[]>;
   recordAdImpression(creativeId: string): Promise<void>;
   recordAdClick(creativeId: string): Promise<void>;
+  
+  // Mosque operations
+  createMosque(mosque: InsertMosque): Promise<Mosque>;
+  getMosque(id: string): Promise<Mosque | undefined>;
+  getMosques(limit?: number, offset?: number): Promise<Mosque[]>;
+  searchMosques(query: string): Promise<Mosque[]>;
+  updateMosque(id: string, updates: Partial<InsertMosque>): Promise<Mosque | undefined>;
+  
+  // Mosque Membership operations
+  createMosqueMembership(membership: InsertMosqueMembership): Promise<MosqueMembership>;
+  getMosqueMembership(userId: string, mosqueId: string): Promise<MosqueMembership | undefined>;
+  getUserMosqueMemberships(userId: string): Promise<MosqueMembership[]>;
+  getMosqueMembers(mosqueId: string): Promise<MosqueMembership[]>;
+  updateMembershipStatus(id: string, status: string): Promise<MosqueMembership | undefined>;
+  
+  // Fundraising Campaign operations
+  createFundraisingCampaign(campaign: InsertFundraisingCampaign): Promise<FundraisingCampaign>;
+  getFundraisingCampaign(id: string): Promise<FundraisingCampaign | undefined>;
+  getFundraisingCampaigns(limit?: number, offset?: number): Promise<FundraisingCampaign[]>;
+  getFundraisingCampaignsByUser(userId: string): Promise<FundraisingCampaign[]>;
+  getFundraisingCampaignsByMosque(mosqueId: string): Promise<FundraisingCampaign[]>;
+  updateFundraisingCampaign(id: string, updates: Partial<InsertFundraisingCampaign>): Promise<FundraisingCampaign | undefined>;
+  updateCampaignRaisedAmount(id: string, amount: number): Promise<void>;
+  
+  // Donation operations
+  createDonation(donation: InsertDonation): Promise<Donation>;
+  getDonation(id: string): Promise<Donation | undefined>;
+  getDonationsByCampaign(campaignId: string): Promise<Donation[]>;
+  getDonationsByDonor(donorId: string): Promise<Donation[]>;
+  updateDonationStatus(id: string, status: string): Promise<Donation | undefined>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -409,6 +443,137 @@ export class DrizzleStorage implements IStorage {
     await db.update(adCreatives).set({ 
       clicks: sql`${adCreatives.clicks} + 1` 
     }).where(eq(adCreatives.id, creativeId));
+  }
+
+  // Mosque operations
+  async createMosque(insertMosque: InsertMosque): Promise<Mosque> {
+    const [mosque] = await db.insert(mosques).values(insertMosque).returning();
+    return mosque;
+  }
+
+  async getMosque(id: string): Promise<Mosque | undefined> {
+    const [mosque] = await db.select().from(mosques).where(eq(mosques.id, id));
+    return mosque;
+  }
+
+  async getMosques(limit: number = 50, offset: number = 0): Promise<Mosque[]> {
+    return db.select().from(mosques).orderBy(desc(mosques.createdAt)).limit(limit).offset(offset);
+  }
+
+  async searchMosques(query: string): Promise<Mosque[]> {
+    return db.select().from(mosques).orderBy(desc(mosques.createdAt)).limit(50);
+  }
+
+  async updateMosque(id: string, updates: Partial<InsertMosque>): Promise<Mosque | undefined> {
+    const [mosque] = await db.update(mosques).set(updates).where(eq(mosques.id, id)).returning();
+    return mosque;
+  }
+
+  // Mosque Membership operations
+  async createMosqueMembership(insertMembership: InsertMosqueMembership): Promise<MosqueMembership> {
+    const [membership] = await db.insert(mosqueMemberships).values(insertMembership).returning();
+    return membership;
+  }
+
+  async getMosqueMembership(userId: string, mosqueId: string): Promise<MosqueMembership | undefined> {
+    const [membership] = await db.select().from(mosqueMemberships)
+      .where(and(eq(mosqueMemberships.userId, userId), eq(mosqueMemberships.mosqueId, mosqueId)));
+    return membership;
+  }
+
+  async getUserMosqueMemberships(userId: string): Promise<MosqueMembership[]> {
+    return db.select().from(mosqueMemberships)
+      .where(eq(mosqueMemberships.userId, userId))
+      .orderBy(desc(mosqueMemberships.createdAt));
+  }
+
+  async getMosqueMembers(mosqueId: string): Promise<MosqueMembership[]> {
+    return db.select().from(mosqueMemberships)
+      .where(eq(mosqueMemberships.mosqueId, mosqueId))
+      .orderBy(desc(mosqueMemberships.createdAt));
+  }
+
+  async updateMembershipStatus(id: string, status: string): Promise<MosqueMembership | undefined> {
+    const [membership] = await db.update(mosqueMemberships)
+      .set({ status, verifiedAt: status === "approved" ? new Date() : null })
+      .where(eq(mosqueMemberships.id, id))
+      .returning();
+    return membership;
+  }
+
+  // Fundraising Campaign operations
+  async createFundraisingCampaign(insertCampaign: InsertFundraisingCampaign): Promise<FundraisingCampaign> {
+    const [campaign] = await db.insert(fundraisingCampaigns).values(insertCampaign).returning();
+    return campaign;
+  }
+
+  async getFundraisingCampaign(id: string): Promise<FundraisingCampaign | undefined> {
+    const [campaign] = await db.select().from(fundraisingCampaigns).where(eq(fundraisingCampaigns.id, id));
+    return campaign;
+  }
+
+  async getFundraisingCampaigns(limit: number = 50, offset: number = 0): Promise<FundraisingCampaign[]> {
+    return db.select().from(fundraisingCampaigns)
+      .where(eq(fundraisingCampaigns.status, "active"))
+      .orderBy(desc(fundraisingCampaigns.createdAt))
+      .limit(limit).offset(offset);
+  }
+
+  async getFundraisingCampaignsByUser(userId: string): Promise<FundraisingCampaign[]> {
+    return db.select().from(fundraisingCampaigns)
+      .where(eq(fundraisingCampaigns.ownerUserId, userId))
+      .orderBy(desc(fundraisingCampaigns.createdAt));
+  }
+
+  async getFundraisingCampaignsByMosque(mosqueId: string): Promise<FundraisingCampaign[]> {
+    return db.select().from(fundraisingCampaigns)
+      .where(eq(fundraisingCampaigns.mosqueId, mosqueId))
+      .orderBy(desc(fundraisingCampaigns.createdAt));
+  }
+
+  async updateFundraisingCampaign(id: string, updates: Partial<InsertFundraisingCampaign>): Promise<FundraisingCampaign | undefined> {
+    const [campaign] = await db.update(fundraisingCampaigns)
+      .set(updates)
+      .where(eq(fundraisingCampaigns.id, id))
+      .returning();
+    return campaign;
+  }
+
+  async updateCampaignRaisedAmount(id: string, amount: number): Promise<void> {
+    await db.update(fundraisingCampaigns).set({
+      raisedAmount: sql`${fundraisingCampaigns.raisedAmount} + ${amount}`
+    }).where(eq(fundraisingCampaigns.id, id));
+  }
+
+  // Donation operations
+  async createDonation(insertDonation: InsertDonation): Promise<Donation> {
+    const [donation] = await db.insert(donations).values(insertDonation).returning();
+    return donation;
+  }
+
+  async getDonation(id: string): Promise<Donation | undefined> {
+    const [donation] = await db.select().from(donations).where(eq(donations.id, id));
+    return donation;
+  }
+
+  async getDonationsByCampaign(campaignId: string): Promise<Donation[]> {
+    return db.select().from(donations)
+      .where(and(eq(donations.campaignId, campaignId), eq(donations.status, "completed")))
+      .orderBy(desc(donations.createdAt));
+  }
+
+  async getDonationsByDonor(donorId: string): Promise<Donation[]> {
+    return db.select().from(donations)
+      .where(eq(donations.donorId, donorId))
+      .orderBy(desc(donations.createdAt));
+  }
+
+  async updateDonationStatus(id: string, status: string): Promise<Donation | undefined> {
+    const [donation] = await db.update(donations)
+      .set({ status })
+      .where(eq(donations.id, id))
+      .returning();
+    return donation;
   }
 }
 

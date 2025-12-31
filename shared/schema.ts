@@ -271,3 +271,97 @@ export const adMetrics = pgTable("ad_metrics", {
   clicks: integer("clicks").notNull().default(0),
   spend: integer("spend").notNull().default(0), // in cents
 });
+
+// Mosques table - mosque organizations
+export const mosques = pgTable("mosques", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  address: text("address"),
+  city: text("city"),
+  country: text("country"),
+  website: text("website"),
+  phone: text("phone"),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  isVerified: boolean("is_verified").notNull().default(false),
+  adminUserId: varchar("admin_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMosqueSchema = createInsertSchema(mosques).omit({
+  id: true,
+  createdAt: true,
+  isVerified: true,
+});
+
+export type InsertMosque = z.infer<typeof insertMosqueSchema>;
+export type Mosque = typeof mosques.$inferSelect;
+
+// Mosque Memberships table - links users to mosques with roles
+export const mosqueMemberships = pgTable("mosque_memberships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mosqueId: varchar("mosque_id").notNull().references(() => mosques.id, { onDelete: "cascade" }),
+  role: text("role").notNull().default("member"), // "member", "volunteer", "board", "imam", "admin"
+  status: text("status").notNull().default("pending"), // "pending", "approved", "rejected"
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMosqueMembershipSchema = createInsertSchema(mosqueMemberships).omit({
+  id: true,
+  createdAt: true,
+  verifiedAt: true,
+});
+
+export type InsertMosqueMembership = z.infer<typeof insertMosqueMembershipSchema>;
+export type MosqueMembership = typeof mosqueMemberships.$inferSelect;
+
+// Fundraising Campaigns table
+export const fundraisingCampaigns = pgTable("fundraising_campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerUserId: varchar("owner_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mosqueId: varchar("mosque_id").references(() => mosques.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  story: text("story"),
+  imageUrl: text("image_url"),
+  goalAmount: integer("goal_amount").notNull(), // in cents
+  raisedAmount: integer("raised_amount").notNull().default(0), // in cents
+  currency: text("currency").notNull().default("USD"),
+  category: text("category").notNull(), // "education", "healthcare", "mosque", "emergency", "community", "other"
+  status: text("status").notNull().default("pending"), // "pending", "active", "completed", "cancelled"
+  deadline: timestamp("deadline"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertFundraisingCampaignSchema = createInsertSchema(fundraisingCampaigns).omit({
+  id: true,
+  createdAt: true,
+  raisedAmount: true,
+});
+
+export type InsertFundraisingCampaign = z.infer<typeof insertFundraisingCampaignSchema>;
+export type FundraisingCampaign = typeof fundraisingCampaigns.$inferSelect;
+
+// Donations table
+export const donations = pgTable("donations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").notNull().references(() => fundraisingCampaigns.id, { onDelete: "cascade" }),
+  donorId: varchar("donor_id").references(() => users.id, { onDelete: "set null" }),
+  donorName: text("donor_name"), // for anonymous or guest donations
+  amount: integer("amount").notNull(), // in cents
+  currency: text("currency").notNull().default("USD"),
+  isAnonymous: boolean("is_anonymous").notNull().default(false),
+  message: text("message"),
+  status: text("status").notNull().default("pending"), // "pending", "completed", "refunded"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDonationSchema = createInsertSchema(donations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDonation = z.infer<typeof insertDonationSchema>;
+export type Donation = typeof donations.$inferSelect;

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, crypto } from "./auth";
 import passport from "passport";
-import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema, insertAdvertiserSchema, insertAdCampaignSchema, insertAdCreativeSchema } from "@shared/schema";
+import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema, insertAdvertiserSchema, insertAdCampaignSchema, insertAdCreativeSchema, insertMosqueSchema, insertMosqueMembershipSchema, insertFundraisingCampaignSchema, insertDonationSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -428,6 +428,231 @@ export async function registerRoutes(
     try {
       await storage.recordAdClick(req.params.id);
       res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Mosque routes
+  app.post("/api/mosques", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertMosqueSchema.safeParse({
+        ...req.body,
+        adminUserId: req.user!.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      const mosque = await storage.createMosque(result.data);
+      
+      // Auto-create admin membership
+      await storage.createMosqueMembership({
+        userId: req.user!.id,
+        mosqueId: mosque.id,
+        role: "admin",
+        status: "approved",
+      });
+      
+      res.json(mosque);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/mosques", async (req, res, next) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
+      const mosques = await storage.getMosques(limit, offset);
+      res.json(mosques);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/mosques/:id", async (req, res, next) => {
+    try {
+      const mosque = await storage.getMosque(req.params.id);
+      if (!mosque) {
+        return res.status(404).json({ message: "Mosque not found" });
+      }
+      res.json(mosque);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Mosque Membership routes
+  app.post("/api/mosque-memberships", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertMosqueMembershipSchema.safeParse({
+        ...req.body,
+        userId: req.user!.id,
+        status: "pending",
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      // Check if already a member
+      const existing = await storage.getMosqueMembership(req.user!.id, result.data.mosqueId);
+      if (existing) {
+        return res.status(400).json({ message: "Already a member or pending" });
+      }
+      
+      const membership = await storage.createMosqueMembership(result.data);
+      res.json(membership);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/mosque-memberships/me", requireAuth, async (req, res, next) => {
+    try {
+      const memberships = await storage.getUserMosqueMemberships(req.user!.id);
+      res.json(memberships);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/mosques/:mosqueId/members", async (req, res, next) => {
+    try {
+      const members = await storage.getMosqueMembers(req.params.mosqueId);
+      res.json(members);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/mosque-memberships/:id/status", requireAuth, async (req, res, next) => {
+    try {
+      const { status, mosqueId } = req.body;
+      if (!["approved", "rejected"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+      
+      // Verify the current user is an admin/imam of this mosque
+      const adminMembership = await storage.getMosqueMembership(req.user!.id, mosqueId);
+      if (!adminMembership || adminMembership.status !== "approved" || 
+          !["admin", "imam"].includes(adminMembership.role)) {
+        return res.status(403).json({ message: "Only mosque admins or imams can approve memberships" });
+      }
+      
+      const membership = await storage.updateMembershipStatus(req.params.id, status);
+      res.json(membership);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Fundraising Campaign routes
+  app.post("/api/fundraising-campaigns", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertFundraisingCampaignSchema.safeParse({
+        ...req.body,
+        ownerUserId: req.user!.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      // If linking to mosque, verify membership
+      if (result.data.mosqueId) {
+        const membership = await storage.getMosqueMembership(req.user!.id, result.data.mosqueId);
+        if (!membership || membership.status !== "approved") {
+          return res.status(403).json({ message: "You must be an approved mosque member to link this campaign" });
+        }
+      }
+      
+      const campaign = await storage.createFundraisingCampaign(result.data);
+      res.json(campaign);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/fundraising-campaigns", async (req, res, next) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
+      const campaigns = await storage.getFundraisingCampaigns(limit, offset);
+      res.json(campaigns);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/fundraising-campaigns/:id", async (req, res, next) => {
+    try {
+      const campaign = await storage.getFundraisingCampaign(req.params.id);
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+      
+      // Get mosque info if linked
+      let mosque = null;
+      if (campaign.mosqueId) {
+        mosque = await storage.getMosque(campaign.mosqueId);
+      }
+      
+      // Get owner info
+      const owner = await storage.getUser(campaign.ownerUserId);
+      
+      // Get owner's mosque membership if applicable
+      let ownerMembership = null;
+      if (campaign.mosqueId) {
+        ownerMembership = await storage.getMosqueMembership(campaign.ownerUserId, campaign.mosqueId);
+      }
+      
+      res.json({ 
+        ...campaign, 
+        mosque, 
+        owner: owner ? { id: owner.id, name: owner.name, avatar: owner.avatar } : null,
+        ownerMembership 
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/fundraising-campaigns/:id/donations", async (req, res, next) => {
+    try {
+      const donations = await storage.getDonationsByCampaign(req.params.id);
+      res.json(donations);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Donation routes
+  app.post("/api/donations", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertDonationSchema.safeParse({
+        ...req.body,
+        donorId: req.body.isAnonymous ? null : req.user!.id,
+        status: "completed", // For now, mark as completed (real implementation would use Stripe)
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      const donation = await storage.createDonation(result.data);
+      
+      // Update campaign raised amount
+      await storage.updateCampaignRaisedAmount(result.data.campaignId, result.data.amount);
+      
+      res.json(donation);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/donations/me", requireAuth, async (req, res, next) => {
+    try {
+      const donations = await storage.getDonationsByDonor(req.user!.id);
+      res.json(donations);
     } catch (error) {
       next(error);
     }
