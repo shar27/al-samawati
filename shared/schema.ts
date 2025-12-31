@@ -186,3 +186,88 @@ export const insertLiveStreamSchema = createInsertSchema(liveStreams).omit({
 
 export type InsertLiveStream = z.infer<typeof insertLiveStreamSchema>;
 export type LiveStream = typeof liveStreams.$inferSelect;
+
+// Advertisers table - businesses/organizations that can run ads
+export const advertisers = pgTable("advertisers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyName: text("company_name").notNull(),
+  website: text("website"),
+  industry: text("industry"),
+  isVerified: boolean("is_verified").notNull().default(false),
+  isHalalCertified: boolean("is_halal_certified").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAdvertiserSchema = createInsertSchema(advertisers).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAdvertiser = z.infer<typeof insertAdvertiserSchema>;
+export type Advertiser = typeof advertisers.$inferSelect;
+
+// Ad Campaigns table - campaign settings with budget and targeting
+export const adCampaigns = pgTable("ad_campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  advertiserId: varchar("advertiser_id").notNull().references(() => advertisers.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  status: text("status").notNull().default("draft"), // "draft", "pending_review", "active", "paused", "completed"
+  pricingModel: text("pricing_model").notNull().default("cpm"), // "cpm", "cpc", "flat_rate"
+  budgetTotal: integer("budget_total").notNull(), // in cents
+  budgetDaily: integer("budget_daily"), // in cents
+  budgetSpent: integer("budget_spent").notNull().default(0), // in cents
+  cpmRate: integer("cpm_rate"), // cost per 1000 impressions in cents
+  cpcRate: integer("cpc_rate"), // cost per click in cents
+  targetIndustries: text("target_industries").array(),
+  targetLocations: text("target_locations").array(),
+  targetKeywords: text("target_keywords").array(),
+  startsAt: timestamp("starts_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAdCampaignSchema = createInsertSchema(adCampaigns).omit({
+  id: true,
+  createdAt: true,
+  budgetSpent: true,
+});
+
+export type InsertAdCampaign = z.infer<typeof insertAdCampaignSchema>;
+export type AdCampaign = typeof adCampaigns.$inferSelect;
+
+// Ad Creatives table - the actual ad content
+export const adCreatives = pgTable("ad_creatives", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").notNull().references(() => adCampaigns.id, { onDelete: "cascade" }),
+  placement: text("placement").notNull().default("feed"), // "feed", "sidebar", "banner"
+  headline: text("headline").notNull(),
+  content: text("content").notNull(),
+  imageUrl: text("image_url"),
+  ctaText: text("cta_text").default("Learn More"), // call to action
+  ctaUrl: text("cta_url").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  impressions: integer("impressions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAdCreativeSchema = createInsertSchema(adCreatives).omit({
+  id: true,
+  createdAt: true,
+  impressions: true,
+  clicks: true,
+});
+
+export type InsertAdCreative = z.infer<typeof insertAdCreativeSchema>;
+export type AdCreative = typeof adCreatives.$inferSelect;
+
+// Ad Metrics table - daily aggregates for reporting
+export const adMetrics = pgTable("ad_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  creativeId: varchar("creative_id").notNull().references(() => adCreatives.id, { onDelete: "cascade" }),
+  date: timestamp("date").notNull(),
+  impressions: integer("impressions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  spend: integer("spend").notNull().default(0), // in cents
+});

@@ -10,9 +10,13 @@ import {
   type Conversation, type InsertConversation,
   type Message, type InsertMessage,
   type LiveStream, type InsertLiveStream,
-  users, posts, comments, reactions, jobs, jobApplications, savedJobs, conversations, messages, liveStreams
+  type Advertiser, type InsertAdvertiser,
+  type AdCampaign, type InsertAdCampaign,
+  type AdCreative, type InsertAdCreative,
+  users, posts, comments, reactions, jobs, jobApplications, savedJobs, conversations, messages, liveStreams,
+  advertisers, adCampaigns, adCreatives
 } from "@shared/schema";
-import { eq, and, desc, or } from "drizzle-orm";
+import { eq, and, desc, or, lte, gte, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -74,6 +78,28 @@ export interface IStorage {
   getActiveLiveStreams(): Promise<LiveStream[]>;
   updateLiveStreamViewerCount(id: string, count: number): Promise<void>;
   endLiveStream(id: string): Promise<void>;
+  
+  // Advertiser operations
+  createAdvertiser(advertiser: InsertAdvertiser): Promise<Advertiser>;
+  getAdvertiser(id: string): Promise<Advertiser | undefined>;
+  getAdvertiserByUserId(userId: string): Promise<Advertiser | undefined>;
+  updateAdvertiser(id: string, updates: Partial<InsertAdvertiser>): Promise<Advertiser | undefined>;
+  
+  // Ad Campaign operations
+  createAdCampaign(campaign: InsertAdCampaign): Promise<AdCampaign>;
+  getAdCampaign(id: string): Promise<AdCampaign | undefined>;
+  getAdCampaignsByAdvertiser(advertiserId: string): Promise<AdCampaign[]>;
+  updateAdCampaign(id: string, updates: Partial<InsertAdCampaign>): Promise<AdCampaign | undefined>;
+  updateCampaignSpend(id: string, amount: number): Promise<void>;
+  
+  // Ad Creative operations
+  createAdCreative(creative: InsertAdCreative): Promise<AdCreative>;
+  getAdCreative(id: string): Promise<AdCreative | undefined>;
+  getAdCreativesByCampaign(campaignId: string): Promise<AdCreative[]>;
+  getActiveAdsForFeed(limit?: number): Promise<AdCreative[]>;
+  getActiveAdsForSidebar(limit?: number): Promise<AdCreative[]>;
+  recordAdImpression(creativeId: string): Promise<void>;
+  recordAdClick(creativeId: string): Promise<void>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -273,6 +299,116 @@ export class DrizzleStorage implements IStorage {
 
   async endLiveStream(id: string): Promise<void> {
     await db.update(liveStreams).set({ isLive: false, endedAt: new Date() }).where(eq(liveStreams.id, id));
+  }
+
+  // Advertiser operations
+  async createAdvertiser(insertAdvertiser: InsertAdvertiser): Promise<Advertiser> {
+    const [advertiser] = await db.insert(advertisers).values(insertAdvertiser).returning();
+    return advertiser;
+  }
+
+  async getAdvertiser(id: string): Promise<Advertiser | undefined> {
+    const [advertiser] = await db.select().from(advertisers).where(eq(advertisers.id, id));
+    return advertiser;
+  }
+
+  async getAdvertiserByUserId(userId: string): Promise<Advertiser | undefined> {
+    const [advertiser] = await db.select().from(advertisers).where(eq(advertisers.userId, userId));
+    return advertiser;
+  }
+
+  async updateAdvertiser(id: string, updates: Partial<InsertAdvertiser>): Promise<Advertiser | undefined> {
+    const [advertiser] = await db.update(advertisers).set(updates).where(eq(advertisers.id, id)).returning();
+    return advertiser;
+  }
+
+  // Ad Campaign operations
+  async createAdCampaign(insertCampaign: InsertAdCampaign): Promise<AdCampaign> {
+    const [campaign] = await db.insert(adCampaigns).values(insertCampaign).returning();
+    return campaign;
+  }
+
+  async getAdCampaign(id: string): Promise<AdCampaign | undefined> {
+    const [campaign] = await db.select().from(adCampaigns).where(eq(adCampaigns.id, id));
+    return campaign;
+  }
+
+  async getAdCampaignsByAdvertiser(advertiserId: string): Promise<AdCampaign[]> {
+    return db.select().from(adCampaigns).where(eq(adCampaigns.advertiserId, advertiserId)).orderBy(desc(adCampaigns.createdAt));
+  }
+
+  async updateAdCampaign(id: string, updates: Partial<InsertAdCampaign>): Promise<AdCampaign | undefined> {
+    const [campaign] = await db.update(adCampaigns).set(updates).where(eq(adCampaigns.id, id)).returning();
+    return campaign;
+  }
+
+  async updateCampaignSpend(id: string, amount: number): Promise<void> {
+    await db.update(adCampaigns).set({ 
+      budgetSpent: sql`${adCampaigns.budgetSpent} + ${amount}` 
+    }).where(eq(adCampaigns.id, id));
+  }
+
+  // Ad Creative operations
+  async createAdCreative(insertCreative: InsertAdCreative): Promise<AdCreative> {
+    const [creative] = await db.insert(adCreatives).values(insertCreative).returning();
+    return creative;
+  }
+
+  async getAdCreative(id: string): Promise<AdCreative | undefined> {
+    const [creative] = await db.select().from(adCreatives).where(eq(adCreatives.id, id));
+    return creative;
+  }
+
+  async getAdCreativesByCampaign(campaignId: string): Promise<AdCreative[]> {
+    return db.select().from(adCreatives).where(eq(adCreatives.campaignId, campaignId)).orderBy(desc(adCreatives.createdAt));
+  }
+
+  async getActiveAdsForFeed(limit: number = 3): Promise<AdCreative[]> {
+    const now = new Date();
+    return db.select()
+      .from(adCreatives)
+      .innerJoin(adCampaigns, eq(adCreatives.campaignId, adCampaigns.id))
+      .where(
+        and(
+          eq(adCreatives.isActive, true),
+          eq(adCreatives.placement, "feed"),
+          eq(adCampaigns.status, "active"),
+          or(lte(adCampaigns.startsAt, now), sql`${adCampaigns.startsAt} IS NULL`),
+          or(gte(adCampaigns.expiresAt, now), sql`${adCampaigns.expiresAt} IS NULL`)
+        )
+      )
+      .limit(limit)
+      .then(rows => rows.map(r => r.ad_creatives));
+  }
+
+  async getActiveAdsForSidebar(limit: number = 2): Promise<AdCreative[]> {
+    const now = new Date();
+    return db.select()
+      .from(adCreatives)
+      .innerJoin(adCampaigns, eq(adCreatives.campaignId, adCampaigns.id))
+      .where(
+        and(
+          eq(adCreatives.isActive, true),
+          eq(adCreatives.placement, "sidebar"),
+          eq(adCampaigns.status, "active"),
+          or(lte(adCampaigns.startsAt, now), sql`${adCampaigns.startsAt} IS NULL`),
+          or(gte(adCampaigns.expiresAt, now), sql`${adCampaigns.expiresAt} IS NULL`)
+        )
+      )
+      .limit(limit)
+      .then(rows => rows.map(r => r.ad_creatives));
+  }
+
+  async recordAdImpression(creativeId: string): Promise<void> {
+    await db.update(adCreatives).set({ 
+      impressions: sql`${adCreatives.impressions} + 1` 
+    }).where(eq(adCreatives.id, creativeId));
+  }
+
+  async recordAdClick(creativeId: string): Promise<void> {
+    await db.update(adCreatives).set({ 
+      clicks: sql`${adCreatives.clicks} + 1` 
+    }).where(eq(adCreatives.id, creativeId));
   }
 }
 

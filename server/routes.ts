@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, crypto } from "./auth";
 import passport from "passport";
-import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema } from "@shared/schema";
+import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema, insertAdvertiserSchema, insertAdCampaignSchema, insertAdCreativeSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -298,6 +298,136 @@ export async function registerRoutes(
     try {
       await storage.unsaveJob(req.params.jobId, req.user!.id);
       res.json({ message: "Job unsaved" });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Advertiser routes
+  app.post("/api/advertisers", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertAdvertiserSchema.safeParse({
+        ...req.body,
+        userId: req.user!.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      const advertiser = await storage.createAdvertiser(result.data);
+      res.json(advertiser);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/advertisers/me", requireAuth, async (req, res, next) => {
+    try {
+      const advertiser = await storage.getAdvertiserByUserId(req.user!.id);
+      if (!advertiser) {
+        return res.status(404).json({ message: "Advertiser profile not found" });
+      }
+      res.json(advertiser);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Ad Campaign routes
+  app.post("/api/ad-campaigns", requireAuth, async (req, res, next) => {
+    try {
+      const advertiser = await storage.getAdvertiserByUserId(req.user!.id);
+      if (!advertiser) {
+        return res.status(403).json({ message: "You must be an advertiser to create campaigns" });
+      }
+
+      const result = insertAdCampaignSchema.safeParse({
+        ...req.body,
+        advertiserId: advertiser.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      const campaign = await storage.createAdCampaign(result.data);
+      res.json(campaign);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/ad-campaigns", requireAuth, async (req, res, next) => {
+    try {
+      const advertiser = await storage.getAdvertiserByUserId(req.user!.id);
+      if (!advertiser) {
+        return res.status(403).json({ message: "You must be an advertiser" });
+      }
+      const campaigns = await storage.getAdCampaignsByAdvertiser(advertiser.id);
+      res.json(campaigns);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Ad Creative routes
+  app.post("/api/ad-creatives", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertAdCreativeSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      // Verify user owns the campaign
+      const campaign = await storage.getAdCampaign(result.data.campaignId);
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+      
+      const advertiser = await storage.getAdvertiser(campaign.advertiserId);
+      if (!advertiser || advertiser.userId !== req.user!.id) {
+        return res.status(403).json({ message: "You do not own this campaign" });
+      }
+      
+      const creative = await storage.createAdCreative(result.data);
+      res.json(creative);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Public ads endpoint for feed
+  app.get("/api/ads/feed", async (req, res, next) => {
+    try {
+      const ads = await storage.getActiveAdsForFeed(3);
+      res.json(ads);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/ads/sidebar", async (req, res, next) => {
+    try {
+      const ads = await storage.getActiveAdsForSidebar(2);
+      res.json(ads);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Track ad impressions and clicks
+  app.post("/api/ads/:id/impression", async (req, res, next) => {
+    try {
+      await storage.recordAdImpression(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/ads/:id/click", async (req, res, next) => {
+    try {
+      await storage.recordAdClick(req.params.id);
+      res.json({ success: true });
     } catch (error) {
       next(error);
     }
