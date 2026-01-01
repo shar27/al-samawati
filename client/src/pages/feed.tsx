@@ -195,7 +195,7 @@ export default function Feed() {
       {/* Top Navbar */}
       <div className="sticky top-0 z-50 bg-background border-b border-muted px-4 py-3">
         <div className="container max-w-7xl mx-auto flex items-center justify-between">
-          <h1 className="text-2xl font-display font-bold text-primary">UmmahConnect</h1>
+          <h1 className="text-2xl font-display font-bold text-primary">Al-Samawati</h1>
           <div className="flex items-center gap-4">
             <button className="p-2 hover:bg-muted rounded-full transition relative" data-testid="button-notifications">
               <Bell className="h-5 w-5" />

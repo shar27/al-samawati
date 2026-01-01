@@ -1,8 +1,8 @@
-# UmmahConnect
+# Al-Samawati
 
 ## Overview
 
-UmmahConnect is a professional networking platform designed for the Muslim community. It combines LinkedIn-style professional networking with community features specific to mosques, Islamic institutions, and Muslim professionals. The platform enables users to connect with professionals, find jobs, participate in fundraising campaigns, engage with mosque communities, and communicate through real-time messaging.
+Al-Samawati is a professional networking platform designed for the Muslim community. It combines LinkedIn-style professional networking with community features specific to mosques, Islamic institutions, and Muslim professionals. The platform enables users to connect with professionals, find jobs, participate in fundraising campaigns, engage with mosque communities, and communicate through real-time messaging.
 
 ## User Preferences
 

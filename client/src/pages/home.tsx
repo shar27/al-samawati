@@ -25,9 +25,9 @@ export default function Home() {
         <div className="container mx-auto px-4 md:px-6 py-4 flex items-center justify-between">
           <div className="inline-flex items-center gap-2">
             <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-white font-bold text-xl">U</span>
+              <span className="text-white font-bold text-xl">A</span>
             </div>
-            <span className="font-display text-2xl font-bold">UmmahConnect</span>
+            <span className="font-display text-2xl font-bold">Al-Samawati</span>
           </div>
           
           <div className="flex items-center gap-3">
@@ -55,7 +55,7 @@ export default function Home() {
                 Welcome to your professional community
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed">
-                UmmahConnect is the premier platform for Muslim professionals, entrepreneurs, and community leaders. 
+                Al-Samawati is the premier platform for Muslim professionals, entrepreneurs, and community leaders. 
                 Connect, collaborate, and grow together on your terms.
               </p>
             </div>
@@ -93,7 +93,7 @@ export default function Home() {
       {/* Trust Section */}
       <section className="border-t border-muted bg-muted/30 py-16">
         <div className="container mx-auto px-4 md:px-6">
-          <h2 className="text-2xl font-display font-bold mb-8 text-center">Why Join UmmahConnect?</h2>
+          <h2 className="text-2xl font-display font-bold mb-8 text-center">Why Join Al-Samawati?</h2>
           
           <div className="grid md:grid-cols-3 gap-8">
             <div className="text-center space-y-3">
@@ -129,7 +129,7 @@ export default function Home() {
           <div className="space-y-4">
             <h2 className="text-4xl font-display font-bold">Ready to get started?</h2>
             <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto">
-              Join thousands of Muslim professionals already using UmmahConnect
+              Join thousands of Muslim professionals already using Al-Samawati
             </p>
           </div>
 
@@ -154,9 +154,9 @@ export default function Home() {
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
               <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-                <span className="text-white font-bold">U</span>
+                <span className="text-white font-bold">A</span>
               </div>
-              <span className="font-semibold text-foreground">UmmahConnect</span>
+              <span className="font-semibold text-foreground">Al-Samawati</span>
             </div>
             <div className="flex gap-6">
               <a href="#" className="hover:text-primary transition">About</a>

@@ -34,9 +34,9 @@ export function MainNav() {
           <div className="flex items-center gap-8">
             <Link href="/feed" className="flex items-center gap-2 cursor-pointer">
               <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-                <span className="text-white font-bold text-lg">U</span>
+                <span className="text-white font-bold text-lg">A</span>
               </div>
-              <span className="font-display text-xl font-bold hidden md:block">UmmahConnect</span>
+              <span className="font-display text-xl font-bold hidden md:block">Al-Samawati</span>
             </Link>
             
             <nav className="hidden lg:flex items-center gap-1">

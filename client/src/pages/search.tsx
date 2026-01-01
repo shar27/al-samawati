@@ -60,7 +60,7 @@ export default function SearchPage() {
 
       <div className="container max-w-3xl px-4 md:px-6 py-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-display font-bold text-foreground mb-4">Search UmmahConnect</h1>
+          <h1 className="text-3xl font-display font-bold text-foreground mb-4">Search Al-Samawati</h1>
           <div className="relative">
             <SearchIcon className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
             <Input

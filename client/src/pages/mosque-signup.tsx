@@ -36,9 +36,9 @@ export default function MosqueSignup() {
           <Link href="/">
             <a className="inline-flex items-center gap-2 mb-8 hover:opacity-80 transition">
               <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-                <span className="text-white font-bold text-xl">U</span>
+                <span className="text-white font-bold text-xl">A</span>
               </div>
-              <span className="font-display text-2xl font-bold">UmmahConnect</span>
+              <span className="font-display text-2xl font-bold">Al-Samawati</span>
             </a>
           </Link>
           <h1 className="text-3xl font-display font-bold">Register Your Mosque</h1>
