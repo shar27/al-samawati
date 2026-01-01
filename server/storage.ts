@@ -21,9 +21,12 @@ import {
   type ImamAvailability, type InsertImamAvailability,
   type ImamBooking, type InsertImamBooking,
   type ImamReview, type InsertImamReview,
+  type Skill, type InsertSkill,
+  type Endorsement, type InsertEndorsement,
+  type Certificate, type InsertCertificate,
   users, posts, comments, reactions, jobs, jobApplications, savedJobs, conversations, messages, liveStreams,
   advertisers, adCampaigns, adCreatives, mosques, mosqueMemberships, fundraisingCampaigns, donations,
-  imamServices, imamAvailability, imamBookings, imamReviews
+  imamServices, imamAvailability, imamBookings, imamReviews, skills, endorsements, certificates
 } from "@shared/schema";
 import { eq, and, desc, or, lte, gte, sql } from "drizzle-orm";
 
@@ -166,6 +169,24 @@ export interface IStorage {
   // Imam Review operations
   createImamReview(review: InsertImamReview): Promise<ImamReview>;
   getImamReviewsByService(serviceId: string): Promise<ImamReview[]>;
+  
+  // Skill operations
+  createSkill(skill: InsertSkill): Promise<Skill>;
+  getSkillsByUser(userId: string): Promise<Skill[]>;
+  deleteSkill(id: string): Promise<void>;
+  
+  // Endorsement operations
+  createEndorsement(endorsement: InsertEndorsement): Promise<Endorsement>;
+  getEndorsementsBySkill(skillId: string): Promise<Endorsement[]>;
+  getEndorsementByUser(skillId: string, endorserId: string): Promise<Endorsement | undefined>;
+  deleteEndorsement(skillId: string, endorserId: string): Promise<void>;
+  
+  // Certificate operations
+  createCertificate(certificate: InsertCertificate): Promise<Certificate>;
+  getCertificate(id: string): Promise<Certificate | undefined>;
+  getCertificatesByUser(userId: string): Promise<Certificate[]>;
+  updateCertificate(id: string, updates: Partial<InsertCertificate>): Promise<Certificate | undefined>;
+  deleteCertificate(id: string): Promise<void>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -725,6 +746,73 @@ export class DrizzleStorage implements IStorage {
     return db.select().from(imamReviews)
       .where(eq(imamReviews.serviceId, serviceId))
       .orderBy(desc(imamReviews.createdAt));
+  }
+
+  // Skill operations
+  async createSkill(insertSkill: InsertSkill): Promise<Skill> {
+    const [skill] = await db.insert(skills).values(insertSkill).returning();
+    return skill;
+  }
+
+  async getSkillsByUser(userId: string): Promise<Skill[]> {
+    return db.select().from(skills)
+      .where(eq(skills.userId, userId))
+      .orderBy(desc(skills.createdAt));
+  }
+
+  async deleteSkill(id: string): Promise<void> {
+    await db.delete(skills).where(eq(skills.id, id));
+  }
+
+  // Endorsement operations
+  async createEndorsement(insertEndorsement: InsertEndorsement): Promise<Endorsement> {
+    const [endorsement] = await db.insert(endorsements).values(insertEndorsement).returning();
+    return endorsement;
+  }
+
+  async getEndorsementsBySkill(skillId: string): Promise<Endorsement[]> {
+    return db.select().from(endorsements)
+      .where(eq(endorsements.skillId, skillId));
+  }
+
+  async getEndorsementByUser(skillId: string, endorserId: string): Promise<Endorsement | undefined> {
+    const [endorsement] = await db.select().from(endorsements)
+      .where(and(eq(endorsements.skillId, skillId), eq(endorsements.endorserId, endorserId)));
+    return endorsement;
+  }
+
+  async deleteEndorsement(skillId: string, endorserId: string): Promise<void> {
+    await db.delete(endorsements)
+      .where(and(eq(endorsements.skillId, skillId), eq(endorsements.endorserId, endorserId)));
+  }
+
+  // Certificate operations
+  async createCertificate(insertCertificate: InsertCertificate): Promise<Certificate> {
+    const [certificate] = await db.insert(certificates).values(insertCertificate).returning();
+    return certificate;
+  }
+
+  async getCertificate(id: string): Promise<Certificate | undefined> {
+    const [certificate] = await db.select().from(certificates).where(eq(certificates.id, id));
+    return certificate;
+  }
+
+  async getCertificatesByUser(userId: string): Promise<Certificate[]> {
+    return db.select().from(certificates)
+      .where(eq(certificates.userId, userId))
+      .orderBy(desc(certificates.createdAt));
+  }
+
+  async updateCertificate(id: string, updates: Partial<InsertCertificate>): Promise<Certificate | undefined> {
+    const [certificate] = await db.update(certificates)
+      .set(updates)
+      .where(eq(certificates.id, id))
+      .returning();
+    return certificate;
+  }
+
+  async deleteCertificate(id: string): Promise<void> {
+    await db.delete(certificates).where(eq(certificates.id, id));
   }
 }
 
