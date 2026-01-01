@@ -21,6 +21,8 @@ import SavedJobsPage from "@/pages/saved-jobs";
 import Profile from "@/pages/profile";
 import MosqueProfile from "@/pages/mosque-profile";
 import Fundraising from "@/pages/fundraising";
+import SpeakToImam from "@/pages/speak-to-imam";
+import LiveStreams from "@/pages/live-streams";
 import { ReactNode } from "react";
 
 const queryClient = new QueryClient();
@@ -55,6 +57,8 @@ function Router() {
       <Route path="/marketplace" component={() => <ProtectedRoute component={Marketplace} />} />
       <Route path="/community" component={() => <ProtectedRoute component={Community} />} />
       <Route path="/fundraising" component={() => <ProtectedRoute component={Fundraising} />} />
+      <Route path="/speak-to-imam" component={() => <ProtectedRoute component={SpeakToImam} />} />
+      <Route path="/live-streams" component={() => <ProtectedRoute component={LiveStreams} />} />
       <Route component={NotFound} />
     </Switch>
   );
