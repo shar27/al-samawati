@@ -338,6 +338,7 @@ export const fundraisingCampaigns = pgTable("fundraising_campaigns", {
   category: text("category").notNull(), // "education", "healthcare", "mosque", "emergency", "community", "other"
   status: text("status").notNull().default("pending"), // "pending", "active", "completed", "cancelled"
   deadline: timestamp("deadline"),
+  launchGoodUrl: text("launch_good_url"), // Link to LaunchGood campaign
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
