@@ -3,7 +3,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Building2, CheckCircle2, Users, Calendar, Heart } from "lucide-react";
+import { Building2, CheckCircle2, Users, Calendar, Heart, ExternalLink } from "lucide-react";
 
 interface FundraisingCardProps {
   id: string;
@@ -15,6 +15,7 @@ interface FundraisingCardProps {
   currency?: string;
   category: string;
   deadline?: string | null;
+  launchGoodUrl?: string | null;
   owner: {
     id: string;
     name: string;
@@ -42,6 +43,7 @@ export function FundraisingCard({
   currency = "USD",
   category,
   deadline,
+  launchGoodUrl,
   owner,
   mosque,
   ownerMembership,
@@ -144,15 +146,29 @@ export function FundraisingCard({
             </div>
           </div>
           
-          <Button 
-            size="sm" 
-            className="bg-secondary hover:bg-secondary/90"
-            onClick={onDonate}
-            data-testid={`button-donate-${id}`}
-          >
-            <Heart className="h-4 w-4 mr-1" />
-            Donate
-          </Button>
+          <div className="flex gap-2">
+            {launchGoodUrl && (
+              <Button 
+                size="sm" 
+                variant="outline"
+                className="border-[#00a86b] text-[#00a86b] hover:bg-[#00a86b]/10"
+                onClick={() => window.open(launchGoodUrl, '_blank')}
+                data-testid={`button-launchgood-${id}`}
+              >
+                <ExternalLink className="h-4 w-4 mr-1" />
+                LaunchGood
+              </Button>
+            )}
+            <Button 
+              size="sm" 
+              className="bg-secondary hover:bg-secondary/90"
+              onClick={onDonate}
+              data-testid={`button-donate-${id}`}
+            >
+              <Heart className="h-4 w-4 mr-1" />
+              Donate
+            </Button>
+          </div>
         </div>
       </CardContent>
     </Card>

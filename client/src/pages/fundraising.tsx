@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { FundraisingCard } from "@/components/fundraising-card";
 import { useAuth } from "@/lib/auth-context";
-import { Heart, Plus, Search, Filter, Building2, Loader2, TrendingUp, Users } from "lucide-react";
+import { Heart, Plus, Search, Filter, Building2, Loader2, TrendingUp, Users, ExternalLink } from "lucide-react";
 
 interface Campaign {
   id: string;
@@ -23,6 +23,7 @@ interface Campaign {
   category: string;
   status: string;
   deadline?: string;
+  launchGoodUrl?: string;
   owner: {
     id: string;
     name: string;
@@ -72,6 +73,7 @@ export default function Fundraising() {
     goalAmount: "",
     category: "community",
     mosqueId: "",
+    launchGoodUrl: "",
   });
   const [creating, setCreating] = useState(false);
   
@@ -155,13 +157,14 @@ export default function Fundraising() {
           goalAmount: Math.round(parseFloat(newCampaign.goalAmount) * 100),
           category: newCampaign.category,
           mosqueId: newCampaign.mosqueId || null,
+          launchGoodUrl: newCampaign.launchGoodUrl || null,
           status: "active",
         }),
       });
 
       if (res.ok) {
         setShowCreateDialog(false);
-        setNewCampaign({ title: "", description: "", goalAmount: "", category: "community", mosqueId: "" });
+        setNewCampaign({ title: "", description: "", goalAmount: "", category: "community", mosqueId: "", launchGoodUrl: "" });
         loadCampaigns();
       } else {
         const error = await res.json();
@@ -315,6 +318,18 @@ export default function Fundraising() {
                       </p>
                     </div>
                   )}
+                  <div>
+                    <Label>LaunchGood Campaign URL (Optional)</Label>
+                    <Input
+                      placeholder="https://www.launchgood.com/campaign/your-campaign"
+                      value={newCampaign.launchGoodUrl}
+                      onChange={(e) => setNewCampaign({ ...newCampaign, launchGoodUrl: e.target.value })}
+                      data-testid="input-launchgood-url"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Already have a LaunchGood campaign? Link it here to let supporters donate on LaunchGood
+                    </p>
+                  </div>
                   <Button 
                     className="w-full" 
                     onClick={handleCreateCampaign}
@@ -419,6 +434,7 @@ export default function Fundraising() {
               currency={campaign.currency}
               category={campaign.category}
               deadline={campaign.deadline}
+              launchGoodUrl={campaign.launchGoodUrl}
               owner={campaign.owner}
               mosque={campaign.mosque}
               ownerMembership={campaign.ownerMembership}
