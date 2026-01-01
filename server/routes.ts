@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, crypto } from "./auth";
 import passport from "passport";
-import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema, insertAdvertiserSchema, insertAdCampaignSchema, insertAdCreativeSchema, insertMosqueSchema, insertMosqueMembershipSchema, insertFundraisingCampaignSchema, insertDonationSchema } from "@shared/schema";
+import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema, insertAdvertiserSchema, insertAdCampaignSchema, insertAdCreativeSchema, insertMosqueSchema, insertMosqueMembershipSchema, insertFundraisingCampaignSchema, insertDonationSchema, insertImamServiceSchema, insertImamAvailabilitySchema, insertImamBookingSchema, insertImamReviewSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -766,6 +766,368 @@ export async function registerRoutes(
         .filter(u => u.id !== req.user!.id)
         .map(u => ({ id: u.id, name: u.name, title: u.title, avatar: u.avatar }));
       res.json(filtered);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ==================== IMAM SERVICE ROUTES ====================
+  
+  // Get all available imam services
+  app.get("/api/imam-services", async (req, res, next) => {
+    try {
+      const services = await storage.getImamServices();
+      // Enrich with imam info
+      const enriched = await Promise.all(
+        services.map(async (service) => {
+          const imam = await storage.getUser(service.userId);
+          const mosque = service.mosqueId ? await storage.getMosque(service.mosqueId) : null;
+          return {
+            ...service,
+            imam: imam ? { id: imam.id, name: imam.name, avatar: imam.avatar, title: imam.title } : null,
+            mosque: mosque ? { id: mosque.id, name: mosque.name, isVerified: mosque.isVerified } : null,
+          };
+        })
+      );
+      res.json(enriched);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get a single imam service
+  app.get("/api/imam-services/:id", async (req, res, next) => {
+    try {
+      const service = await storage.getImamService(req.params.id);
+      if (!service) {
+        return res.status(404).json({ message: "Service not found" });
+      }
+      const imam = await storage.getUser(service.userId);
+      const mosque = service.mosqueId ? await storage.getMosque(service.mosqueId) : null;
+      const availability = await storage.getImamAvailability(service.id);
+      const reviews = await storage.getImamReviewsByService(service.id);
+      
+      // Enrich reviews with reviewer info
+      const enrichedReviews = await Promise.all(
+        reviews.map(async (review) => {
+          const reviewer = await storage.getUser(review.reviewerId);
+          return {
+            ...review,
+            reviewer: reviewer ? { id: reviewer.id, name: reviewer.name, avatar: reviewer.avatar } : null,
+          };
+        })
+      );
+
+      res.json({
+        ...service,
+        imam: imam ? { id: imam.id, name: imam.name, avatar: imam.avatar, title: imam.title, bio: imam.bio } : null,
+        mosque: mosque ? { id: mosque.id, name: mosque.name, isVerified: mosque.isVerified } : null,
+        availability,
+        reviews: enrichedReviews,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Create a new imam service (for imams to offer their services)
+  app.post("/api/imam-services", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertImamServiceSchema.safeParse({
+        ...req.body,
+        userId: req.user!.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      const service = await storage.createImamService(result.data);
+      res.status(201).json(service);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Update imam service
+  app.patch("/api/imam-services/:id", requireAuth, async (req, res, next) => {
+    try {
+      const service = await storage.getImamService(req.params.id);
+      if (!service) {
+        return res.status(404).json({ message: "Service not found" });
+      }
+      if (service.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const updated = await storage.updateImamService(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get imam's own services
+  app.get("/api/imam-services/me/services", requireAuth, async (req, res, next) => {
+    try {
+      const services = await storage.getImamServicesByUser(req.user!.id);
+      res.json(services);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Add availability slot
+  app.post("/api/imam-services/:id/availability", requireAuth, async (req, res, next) => {
+    try {
+      const service = await storage.getImamService(req.params.id);
+      if (!service) {
+        return res.status(404).json({ message: "Service not found" });
+      }
+      if (service.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const result = insertImamAvailabilitySchema.safeParse({
+        ...req.body,
+        serviceId: req.params.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      const availability = await storage.createImamAvailability(result.data);
+      res.status(201).json(availability);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get availability for a service
+  app.get("/api/imam-services/:id/availability", async (req, res, next) => {
+    try {
+      const availability = await storage.getImamAvailability(req.params.id);
+      res.json(availability);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Book an imam consultation
+  app.post("/api/imam-bookings", requireAuth, async (req, res, next) => {
+    try {
+      const service = await storage.getImamService(req.body.serviceId);
+      if (!service) {
+        return res.status(404).json({ message: "Service not found" });
+      }
+      if (!service.isAvailable) {
+        return res.status(400).json({ message: "Service is not available" });
+      }
+      
+      const result = insertImamBookingSchema.safeParse({
+        ...req.body,
+        clientId: req.user!.id,
+        duration: service.sessionDuration,
+        amount: service.pricePerSession,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      const booking = await storage.createImamBooking(result.data);
+      res.status(201).json(booking);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get user's bookings as a client
+  app.get("/api/imam-bookings/me", requireAuth, async (req, res, next) => {
+    try {
+      const bookings = await storage.getImamBookingsByClient(req.user!.id);
+      // Enrich with service and imam info
+      const enriched = await Promise.all(
+        bookings.map(async (booking) => {
+          const service = await storage.getImamService(booking.serviceId);
+          const imam = service ? await storage.getUser(service.userId) : null;
+          return {
+            ...booking,
+            service: service ? { id: service.id, title: service.title, pricePerSession: service.pricePerSession } : null,
+            imam: imam ? { id: imam.id, name: imam.name, avatar: imam.avatar } : null,
+          };
+        })
+      );
+      res.json(enriched);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get bookings for imam's services
+  app.get("/api/imam-bookings/imam", requireAuth, async (req, res, next) => {
+    try {
+      const services = await storage.getImamServicesByUser(req.user!.id);
+      const allBookings = await Promise.all(
+        services.map(async (service) => {
+          const bookings = await storage.getImamBookingsByService(service.id);
+          return Promise.all(
+            bookings.map(async (booking) => {
+              const client = await storage.getUser(booking.clientId);
+              return {
+                ...booking,
+                service: { id: service.id, title: service.title },
+                client: client ? { id: client.id, name: client.name, avatar: client.avatar } : null,
+              };
+            })
+          );
+        })
+      );
+      res.json(allBookings.flat());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Update booking status (confirm/cancel)
+  app.patch("/api/imam-bookings/:id", requireAuth, async (req, res, next) => {
+    try {
+      const booking = await storage.getImamBooking(req.params.id);
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+      
+      // Check if user is the client or the imam
+      const service = await storage.getImamService(booking.serviceId);
+      const isImam = service?.userId === req.user!.id;
+      const isClient = booking.clientId === req.user!.id;
+      
+      if (!isImam && !isClient) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      // Only allow certain status updates based on role
+      const { status, meetingUrl } = req.body;
+      const updates: any = {};
+      
+      if (isImam && status === "confirmed") {
+        updates.status = "confirmed";
+        if (meetingUrl) updates.meetingUrl = meetingUrl;
+      } else if (isImam && status === "completed") {
+        updates.status = "completed";
+      } else if (status === "cancelled") {
+        updates.status = "cancelled";
+      }
+      
+      const updated = await storage.updateImamBooking(req.params.id, updates);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Submit a review for a completed booking
+  app.post("/api/imam-reviews", requireAuth, async (req, res, next) => {
+    try {
+      const booking = await storage.getImamBooking(req.body.bookingId);
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+      if (booking.clientId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      if (booking.status !== "completed") {
+        return res.status(400).json({ message: "Can only review completed bookings" });
+      }
+      
+      const result = insertImamReviewSchema.safeParse({
+        ...req.body,
+        serviceId: booking.serviceId,
+        reviewerId: req.user!.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      
+      const review = await storage.createImamReview(result.data);
+      res.status(201).json(review);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ==================== LIVE STREAM ROUTES ====================
+  
+  // Get all active live streams
+  app.get("/api/live-streams", async (req, res, next) => {
+    try {
+      const streams = await storage.getActiveLiveStreams();
+      // Enrich with streamer info
+      const enriched = await Promise.all(
+        streams.map(async (stream) => {
+          const streamer = await storage.getUser(stream.streamerId);
+          return {
+            ...stream,
+            streamer: streamer ? { id: streamer.id, name: streamer.name, avatar: streamer.avatar, title: streamer.title } : null,
+          };
+        })
+      );
+      res.json(enriched);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get a single live stream
+  app.get("/api/live-streams/:id", async (req, res, next) => {
+    try {
+      const stream = await storage.getLiveStream(req.params.id);
+      if (!stream) {
+        return res.status(404).json({ message: "Stream not found" });
+      }
+      const streamer = await storage.getUser(stream.streamerId);
+      res.json({
+        ...stream,
+        streamer: streamer ? { id: streamer.id, name: streamer.name, avatar: streamer.avatar, title: streamer.title } : null,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Start a new live stream
+  app.post("/api/live-streams", requireAuth, async (req, res, next) => {
+    try {
+      const stream = await storage.createLiveStream({
+        streamerId: req.user!.id,
+        title: req.body.title || "Live Stream",
+        thumbnailUrl: req.body.thumbnailUrl,
+        isLive: true,
+        viewerCount: 0,
+      });
+      res.status(201).json(stream);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Update viewer count
+  app.patch("/api/live-streams/:id/viewers", async (req, res, next) => {
+    try {
+      const { count } = req.body;
+      await storage.updateLiveStreamViewerCount(req.params.id, count);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // End a live stream
+  app.post("/api/live-streams/:id/end", requireAuth, async (req, res, next) => {
+    try {
+      const stream = await storage.getLiveStream(req.params.id);
+      if (!stream) {
+        return res.status(404).json({ message: "Stream not found" });
+      }
+      if (stream.streamerId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      await storage.endLiveStream(req.params.id);
+      res.json({ success: true });
     } catch (error) {
       next(error);
     }
