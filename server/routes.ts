@@ -1133,5 +1133,157 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== SKILLS & ENDORSEMENTS ====================
+
+  // Get skills for a user
+  app.get("/api/users/:userId/skills", async (req, res, next) => {
+    try {
+      const userSkills = await storage.getSkillsByUser(req.params.userId);
+      const skillsWithEndorsements = await Promise.all(
+        userSkills.map(async (skill) => {
+          const skillEndorsements = await storage.getEndorsementsBySkill(skill.id);
+          return {
+            ...skill,
+            endorsementCount: skillEndorsements.length,
+            endorsements: skillEndorsements,
+          };
+        })
+      );
+      res.json(skillsWithEndorsements);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Add a skill
+  app.post("/api/skills", requireAuth, async (req, res, next) => {
+    try {
+      const { name } = req.body;
+      if (!name || typeof name !== "string") {
+        return res.status(400).json({ message: "Skill name is required" });
+      }
+      const skill = await storage.createSkill({
+        userId: req.user!.id,
+        name: name.trim(),
+      });
+      res.status(201).json(skill);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Delete a skill
+  app.delete("/api/skills/:id", requireAuth, async (req, res, next) => {
+    try {
+      const userSkills = await storage.getSkillsByUser(req.user!.id);
+      const skill = userSkills.find((s) => s.id === req.params.id);
+      if (!skill) {
+        return res.status(404).json({ message: "Skill not found or not owned by user" });
+      }
+      await storage.deleteSkill(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Endorse a skill
+  app.post("/api/skills/:skillId/endorse", requireAuth, async (req, res, next) => {
+    try {
+      const existingEndorsement = await storage.getEndorsementByUser(
+        req.params.skillId,
+        req.user!.id
+      );
+      if (existingEndorsement) {
+        return res.status(400).json({ message: "Already endorsed this skill" });
+      }
+      const endorsement = await storage.createEndorsement({
+        skillId: req.params.skillId,
+        endorserId: req.user!.id,
+      });
+      res.status(201).json(endorsement);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Remove endorsement from a skill
+  app.delete("/api/skills/:skillId/endorse", requireAuth, async (req, res, next) => {
+    try {
+      await storage.deleteEndorsement(req.params.skillId, req.user!.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ==================== CERTIFICATES ====================
+
+  // Get certificates for a user
+  app.get("/api/users/:userId/certificates", async (req, res, next) => {
+    try {
+      const userCertificates = await storage.getCertificatesByUser(req.params.userId);
+      res.json(userCertificates);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Add a certificate
+  app.post("/api/certificates", requireAuth, async (req, res, next) => {
+    try {
+      const { name, issuer, credentialId, credentialUrl, issueDate, expiryDate } = req.body;
+      if (!name || !issuer) {
+        return res.status(400).json({ message: "Certificate name and issuer are required" });
+      }
+      const certificate = await storage.createCertificate({
+        userId: req.user!.id,
+        name,
+        issuer,
+        credentialId,
+        credentialUrl,
+        issueDate,
+        expiryDate,
+      });
+      res.status(201).json(certificate);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Update a certificate
+  app.patch("/api/certificates/:id", requireAuth, async (req, res, next) => {
+    try {
+      const certificate = await storage.getCertificate(req.params.id);
+      if (!certificate) {
+        return res.status(404).json({ message: "Certificate not found" });
+      }
+      if (certificate.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const updated = await storage.updateCertificate(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Delete a certificate
+  app.delete("/api/certificates/:id", requireAuth, async (req, res, next) => {
+    try {
+      const certificate = await storage.getCertificate(req.params.id);
+      if (!certificate) {
+        return res.status(404).json({ message: "Certificate not found" });
+      }
+      if (certificate.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      await storage.deleteCertificate(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   return httpServer;
 }
