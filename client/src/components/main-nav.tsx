@@ -32,13 +32,11 @@ export function MainNav() {
       <div className="container max-w-7xl mx-auto px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-8">
-            <Link href="/feed">
-              <a className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-                  <span className="text-white font-bold text-lg">U</span>
-                </div>
-                <span className="font-display text-xl font-bold hidden md:block">UmmahConnect</span>
-              </a>
+            <Link href="/feed" className="flex items-center gap-2 cursor-pointer">
+              <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
+                <span className="text-white font-bold text-lg">U</span>
+              </div>
+              <span className="font-display text-xl font-bold hidden md:block">UmmahConnect</span>
             </Link>
             
             <nav className="hidden lg:flex items-center gap-1">
@@ -46,18 +44,18 @@ export function MainNav() {
                 const Icon = item.icon;
                 const isActive = location === item.path;
                 return (
-                  <Link key={item.path} href={item.path}>
-                    <a
-                      className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                        isActive 
-                          ? "bg-primary/10 text-primary" 
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                      }`}
-                      data-testid={`nav-${item.path.replace("/", "")}`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span>{item.label}</span>
-                    </a>
+                  <Link 
+                    key={item.path} 
+                    href={item.path}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                      isActive 
+                        ? "bg-primary/10 text-primary" 
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    }`}
+                    data-testid={`nav-${item.path.replace("/", "")}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.label}</span>
                   </Link>
                 );
               })}
@@ -65,21 +63,15 @@ export function MainNav() {
           </div>
           
           <div className="flex items-center gap-2">
-            <Link href="/search">
-              <a className="p-2 hover:bg-muted rounded-full transition" data-testid="button-search">
-                <Search className="h-5 w-5" />
-              </a>
+            <Link href="/search" className="p-2 hover:bg-muted rounded-full transition cursor-pointer" data-testid="button-search">
+              <Search className="h-5 w-5" />
             </Link>
-            <Link href="/notifications">
-              <a className="p-2 hover:bg-muted rounded-full transition relative" data-testid="button-notifications">
-                <Bell className="h-5 w-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-              </a>
+            <Link href="/notifications" className="p-2 hover:bg-muted rounded-full transition relative cursor-pointer" data-testid="button-notifications">
+              <Bell className="h-5 w-5" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
             </Link>
-            <Link href="/messages">
-              <a className="p-2 hover:bg-muted rounded-full transition" data-testid="button-messages">
-                <MessageSquare className="h-5 w-5" />
-              </a>
+            <Link href="/messages" className="p-2 hover:bg-muted rounded-full transition cursor-pointer" data-testid="button-messages">
+              <MessageSquare className="h-5 w-5" />
             </Link>
             
             <DropdownMenu>
@@ -99,12 +91,12 @@ export function MainNav() {
                   <p className="text-xs text-muted-foreground">{user?.email}</p>
                 </div>
                 <DropdownMenuSeparator />
-                <Link href="/profile">
-                  <DropdownMenuItem className="cursor-pointer">
+                <DropdownMenuItem className="cursor-pointer" asChild>
+                  <Link href="/profile">
                     <User className="mr-2 h-4 w-4" />
                     Profile
-                  </DropdownMenuItem>
-                </Link>
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem className="cursor-pointer">
                   <Settings className="mr-2 h-4 w-4" />
                   Settings
@@ -127,17 +119,17 @@ export function MainNav() {
             const Icon = item.icon;
             const isActive = location === item.path;
             return (
-              <Link key={item.path} href={item.path}>
-                <a
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-                    isActive 
-                      ? "bg-primary text-white" 
-                      : "bg-muted text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
-                </a>
+              <Link 
+                key={item.path} 
+                href={item.path}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive 
+                    ? "bg-primary text-white" 
+                    : "bg-muted text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
               </Link>
             );
           })}
