@@ -17,8 +17,13 @@ import {
   type MosqueMembership, type InsertMosqueMembership,
   type FundraisingCampaign, type InsertFundraisingCampaign,
   type Donation, type InsertDonation,
+  type ImamService, type InsertImamService,
+  type ImamAvailability, type InsertImamAvailability,
+  type ImamBooking, type InsertImamBooking,
+  type ImamReview, type InsertImamReview,
   users, posts, comments, reactions, jobs, jobApplications, savedJobs, conversations, messages, liveStreams,
-  advertisers, adCampaigns, adCreatives, mosques, mosqueMemberships, fundraisingCampaigns, donations
+  advertisers, adCampaigns, adCreatives, mosques, mosqueMemberships, fundraisingCampaigns, donations,
+  imamServices, imamAvailability, imamBookings, imamReviews
 } from "@shared/schema";
 import { eq, and, desc, or, lte, gte, sql } from "drizzle-orm";
 
@@ -137,6 +142,30 @@ export interface IStorage {
   getDonationsByCampaign(campaignId: string): Promise<Donation[]>;
   getDonationsByDonor(donorId: string): Promise<Donation[]>;
   updateDonationStatus(id: string, status: string): Promise<Donation | undefined>;
+  
+  // Imam Service operations
+  createImamService(service: InsertImamService): Promise<ImamService>;
+  getImamService(id: string): Promise<ImamService | undefined>;
+  getImamServices(limit?: number, offset?: number): Promise<ImamService[]>;
+  getImamServicesByUser(userId: string): Promise<ImamService[]>;
+  updateImamService(id: string, updates: Partial<InsertImamService>): Promise<ImamService | undefined>;
+  
+  // Imam Availability operations
+  createImamAvailability(availability: InsertImamAvailability): Promise<ImamAvailability>;
+  getImamAvailability(serviceId: string): Promise<ImamAvailability[]>;
+  updateImamAvailability(id: string, updates: Partial<InsertImamAvailability>): Promise<ImamAvailability | undefined>;
+  deleteImamAvailability(id: string): Promise<void>;
+  
+  // Imam Booking operations
+  createImamBooking(booking: InsertImamBooking): Promise<ImamBooking>;
+  getImamBooking(id: string): Promise<ImamBooking | undefined>;
+  getImamBookingsByService(serviceId: string): Promise<ImamBooking[]>;
+  getImamBookingsByClient(clientId: string): Promise<ImamBooking[]>;
+  updateImamBooking(id: string, updates: Partial<InsertImamBooking>): Promise<ImamBooking | undefined>;
+  
+  // Imam Review operations
+  createImamReview(review: InsertImamReview): Promise<ImamReview>;
+  getImamReviewsByService(serviceId: string): Promise<ImamReview[]>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -590,6 +619,112 @@ export class DrizzleStorage implements IStorage {
       .where(eq(donations.id, id))
       .returning();
     return donation;
+  }
+
+  // Imam Service operations
+  async createImamService(insertService: InsertImamService): Promise<ImamService> {
+    const [service] = await db.insert(imamServices).values(insertService).returning();
+    return service;
+  }
+
+  async getImamService(id: string): Promise<ImamService | undefined> {
+    const [service] = await db.select().from(imamServices).where(eq(imamServices.id, id));
+    return service;
+  }
+
+  async getImamServices(limit: number = 50, offset: number = 0): Promise<ImamService[]> {
+    return db.select().from(imamServices)
+      .where(eq(imamServices.isAvailable, true))
+      .orderBy(desc(imamServices.createdAt))
+      .limit(limit).offset(offset);
+  }
+
+  async getImamServicesByUser(userId: string): Promise<ImamService[]> {
+    return db.select().from(imamServices)
+      .where(eq(imamServices.userId, userId))
+      .orderBy(desc(imamServices.createdAt));
+  }
+
+  async updateImamService(id: string, updates: Partial<InsertImamService>): Promise<ImamService | undefined> {
+    const [service] = await db.update(imamServices)
+      .set(updates)
+      .where(eq(imamServices.id, id))
+      .returning();
+    return service;
+  }
+
+  // Imam Availability operations
+  async createImamAvailability(insertAvailability: InsertImamAvailability): Promise<ImamAvailability> {
+    const [availability] = await db.insert(imamAvailability).values(insertAvailability).returning();
+    return availability;
+  }
+
+  async getImamAvailability(serviceId: string): Promise<ImamAvailability[]> {
+    return db.select().from(imamAvailability)
+      .where(and(eq(imamAvailability.serviceId, serviceId), eq(imamAvailability.isActive, true)));
+  }
+
+  async updateImamAvailability(id: string, updates: Partial<InsertImamAvailability>): Promise<ImamAvailability | undefined> {
+    const [availability] = await db.update(imamAvailability)
+      .set(updates)
+      .where(eq(imamAvailability.id, id))
+      .returning();
+    return availability;
+  }
+
+  async deleteImamAvailability(id: string): Promise<void> {
+    await db.delete(imamAvailability).where(eq(imamAvailability.id, id));
+  }
+
+  // Imam Booking operations
+  async createImamBooking(insertBooking: InsertImamBooking): Promise<ImamBooking> {
+    const [booking] = await db.insert(imamBookings).values(insertBooking).returning();
+    // Increment total sessions for the service
+    await db.update(imamServices).set({
+      totalSessions: sql`${imamServices.totalSessions} + 1`
+    }).where(eq(imamServices.id, insertBooking.serviceId));
+    return booking;
+  }
+
+  async getImamBooking(id: string): Promise<ImamBooking | undefined> {
+    const [booking] = await db.select().from(imamBookings).where(eq(imamBookings.id, id));
+    return booking;
+  }
+
+  async getImamBookingsByService(serviceId: string): Promise<ImamBooking[]> {
+    return db.select().from(imamBookings)
+      .where(eq(imamBookings.serviceId, serviceId))
+      .orderBy(desc(imamBookings.scheduledAt));
+  }
+
+  async getImamBookingsByClient(clientId: string): Promise<ImamBooking[]> {
+    return db.select().from(imamBookings)
+      .where(eq(imamBookings.clientId, clientId))
+      .orderBy(desc(imamBookings.scheduledAt));
+  }
+
+  async updateImamBooking(id: string, updates: Partial<InsertImamBooking>): Promise<ImamBooking | undefined> {
+    const [booking] = await db.update(imamBookings)
+      .set(updates)
+      .where(eq(imamBookings.id, id))
+      .returning();
+    return booking;
+  }
+
+  // Imam Review operations
+  async createImamReview(insertReview: InsertImamReview): Promise<ImamReview> {
+    const [review] = await db.insert(imamReviews).values(insertReview).returning();
+    // Update average rating for the service
+    const reviews = await this.getImamReviewsByService(insertReview.serviceId);
+    const avgRating = Math.round(reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length);
+    await db.update(imamServices).set({ rating: avgRating }).where(eq(imamServices.id, insertReview.serviceId));
+    return review;
+  }
+
+  async getImamReviewsByService(serviceId: string): Promise<ImamReview[]> {
+    return db.select().from(imamReviews)
+      .where(eq(imamReviews.serviceId, serviceId))
+      .orderBy(desc(imamReviews.createdAt));
   }
 }
 

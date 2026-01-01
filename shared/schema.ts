@@ -371,3 +371,89 @@ export const insertDonationSchema = createInsertSchema(donations).omit({
 
 export type InsertDonation = z.infer<typeof insertDonationSchema>;
 export type Donation = typeof donations.$inferSelect;
+
+// Imam Services table - Profiles for imams offering consultation services
+export const imamServices = pgTable("imam_services", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mosqueId: varchar("mosque_id").references(() => mosques.id, { onDelete: "set null" }),
+  title: text("title").notNull(), // "Marriage Counseling", "Spiritual Guidance", etc.
+  description: text("description").notNull(),
+  specializations: text("specializations").array(), // ["marriage", "fiqh", "quran", "youth"]
+  languages: text("languages").array(), // ["english", "arabic", "urdu"]
+  pricePerSession: integer("price_per_session").notNull(), // in cents
+  sessionDuration: integer("session_duration").notNull().default(30), // in minutes
+  isAvailable: boolean("is_available").notNull().default(true),
+  rating: integer("rating"), // 1-5 stars, null if no reviews
+  totalSessions: integer("total_sessions").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertImamServiceSchema = createInsertSchema(imamServices).omit({
+  id: true,
+  createdAt: true,
+  totalSessions: true,
+});
+
+export type InsertImamService = z.infer<typeof insertImamServiceSchema>;
+export type ImamService = typeof imamServices.$inferSelect;
+
+// Imam Availability Slots table
+export const imamAvailability = pgTable("imam_availability", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  serviceId: varchar("service_id").notNull().references(() => imamServices.id, { onDelete: "cascade" }),
+  dayOfWeek: integer("day_of_week").notNull(), // 0-6 (Sunday-Saturday)
+  startTime: text("start_time").notNull(), // "09:00"
+  endTime: text("end_time").notNull(), // "17:00"
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const insertImamAvailabilitySchema = createInsertSchema(imamAvailability).omit({
+  id: true,
+});
+
+export type InsertImamAvailability = z.infer<typeof insertImamAvailabilitySchema>;
+export type ImamAvailability = typeof imamAvailability.$inferSelect;
+
+// Imam Bookings table
+export const imamBookings = pgTable("imam_bookings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  serviceId: varchar("service_id").notNull().references(() => imamServices.id, { onDelete: "cascade" }),
+  clientId: varchar("client_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  duration: integer("duration").notNull(), // in minutes
+  topic: text("topic"), // brief description of what they want to discuss
+  notes: text("notes"),
+  status: text("status").notNull().default("pending"), // "pending", "confirmed", "completed", "cancelled"
+  paymentStatus: text("payment_status").notNull().default("pending"), // "pending", "paid", "refunded"
+  amount: integer("amount").notNull(), // in cents
+  meetingUrl: text("meeting_url"), // for video calls
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertImamBookingSchema = createInsertSchema(imamBookings).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertImamBooking = z.infer<typeof insertImamBookingSchema>;
+export type ImamBooking = typeof imamBookings.$inferSelect;
+
+// Imam Reviews table
+export const imamReviews = pgTable("imam_reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  serviceId: varchar("service_id").notNull().references(() => imamServices.id, { onDelete: "cascade" }),
+  bookingId: varchar("booking_id").notNull().references(() => imamBookings.id, { onDelete: "cascade" }),
+  reviewerId: varchar("reviewer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  rating: integer("rating").notNull(), // 1-5
+  comment: text("comment"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertImamReviewSchema = createInsertSchema(imamReviews).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertImamReview = z.infer<typeof insertImamReviewSchema>;
+export type ImamReview = typeof imamReviews.$inferSelect;
