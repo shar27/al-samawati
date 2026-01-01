@@ -8,22 +8,29 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase, Users, Image as ImageIcon } from "lucide-react";
-import { useState } from "react";
+import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase, Users, Image as ImageIcon, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth-context";
+import { skillsAPI, certificatesAPI } from "@/lib/api";
 
-interface Endorsement {
-  skill: string;
-  count: number;
-  endorsed: boolean;
+interface SkillWithEndorsements {
+  id: string;
+  userId: string;
+  name: string;
+  endorsementCount: number;
+  endorsements: { id: string; skillId: string; endorserId: string }[];
+  endorsed?: boolean;
 }
 
 interface Certificate {
-  id: number;
+  id: string;
+  userId: string;
   name: string;
   issuer: string;
-  credlyUrl: string;
-  certificateId: string;
-  dateEarned: string;
+  credentialId?: string | null;
+  credentialUrl?: string | null;
+  issueDate?: string | null;
+  expiryDate?: string | null;
 }
 
 interface JobPosting {
@@ -55,10 +62,7 @@ interface FeaturedImage {
 }
 
 export default function Profile() {
-  const [currentUser, setCurrentUser] = useState(() => {
-    const user = localStorage.getItem("currentUser");
-    return user ? JSON.parse(user) : null;
-  });
+  const { user: currentUser } = useAuth();
 
   const [hiringStatus, setHiringStatus] = useState<"hiring" | "open-to-work" | "not-hiring">("open-to-work");
   const [jobPostings, setJobPostings] = useState<JobPosting[]>([
@@ -70,33 +74,51 @@ export default function Profile() {
     }
   ]);
 
-  const [endorsements, setEndorsements] = useState<Endorsement[]>([
-    { skill: "React", count: 24, endorsed: false },
-    { skill: "Node.js", count: 18, endorsed: false },
-    { skill: "TypeScript", count: 15, endorsed: false },
-    { skill: "Web Design", count: 12, endorsed: false },
-    { skill: "Leadership", count: 8, endorsed: false },
-    { skill: "Project Management", count: 6, endorsed: false },
-  ]);
+  const [skills, setSkills] = useState<SkillWithEndorsements[]>([]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [loadingSkills, setLoadingSkills] = useState(true);
+  const [loadingCerts, setLoadingCerts] = useState(true);
+  const [addingSkill, setAddingSkill] = useState(false);
+  const [addingCert, setAddingCert] = useState(false);
+  const [newSkillName, setNewSkillName] = useState("");
+  const [showAddSkill, setShowAddSkill] = useState(false);
 
-  const [certificates, setCertificates] = useState<Certificate[]>([
-    {
-      id: 1,
-      name: "Google Cloud Professional Data Engineer",
-      issuer: "Google",
-      credlyUrl: "https://credly.com",
-      certificateId: "GCP-2024-12345",
-      dateEarned: "Dec 2024"
-    },
-    {
-      id: 2,
-      name: "AWS Certified Solutions Architect",
-      issuer: "Amazon Web Services",
-      credlyUrl: "https://credly.com",
-      certificateId: "AWS-2024-67890",
-      dateEarned: "Nov 2024"
+  useEffect(() => {
+    if (currentUser?.id) {
+      loadSkills();
+      loadCertificates();
     }
-  ]);
+  }, [currentUser?.id]);
+
+  const loadSkills = async () => {
+    if (!currentUser?.id) return;
+    try {
+      setLoadingSkills(true);
+      const data = await skillsAPI.getByUser(currentUser.id);
+      const skillsWithEndorseStatus = data.map((skill: SkillWithEndorsements) => ({
+        ...skill,
+        endorsed: skill.endorsements.some((e) => e.endorserId === currentUser.id),
+      }));
+      setSkills(skillsWithEndorseStatus);
+    } catch (error) {
+      console.error("Failed to load skills:", error);
+    } finally {
+      setLoadingSkills(false);
+    }
+  };
+
+  const loadCertificates = async () => {
+    if (!currentUser?.id) return;
+    try {
+      setLoadingCerts(true);
+      const data = await certificatesAPI.getByUser(currentUser.id);
+      setCertificates(data);
+    } catch (error) {
+      console.error("Failed to load certificates:", error);
+    } finally {
+      setLoadingCerts(false);
+    }
+  };
 
   const [featuredImages, setFeaturedImages] = useState<FeaturedImage[]>([
     { id: 1, url: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=400&h=400&fit=crop", title: "Team Project", addedAt: "2 weeks ago" },
@@ -146,34 +168,78 @@ export default function Profile() {
     dateEarned: ""
   });
 
-  const toggleEndorsement = (skill: string) => {
-    setEndorsements(endorsements.map(e =>
-      e.skill === skill
-        ? { ...e, endorsed: !e.endorsed, count: e.endorsed ? e.count - 1 : e.count + 1 }
-        : e
-    ));
-  };
-
-  const handleAddCertificate = () => {
-    if (newCert.name && newCert.issuer) {
-      const cert: Certificate = {
-        id: certificates.length + 1,
-        ...newCert
-      };
-      setCertificates([...certificates, cert]);
-      setNewCert({
-        name: "",
-        issuer: "",
-        credlyUrl: "",
-        certificateId: "",
-        dateEarned: ""
-      });
-      setShowCertModal(false);
+  const handleAddSkill = async () => {
+    if (!newSkillName.trim()) return;
+    try {
+      setAddingSkill(true);
+      await skillsAPI.create(newSkillName.trim());
+      setNewSkillName("");
+      setShowAddSkill(false);
+      loadSkills();
+    } catch (error) {
+      console.error("Failed to add skill:", error);
+    } finally {
+      setAddingSkill(false);
     }
   };
 
-  const removeCertificate = (id: number) => {
-    setCertificates(certificates.filter(c => c.id !== id));
+  const handleDeleteSkill = async (skillId: string) => {
+    try {
+      await skillsAPI.delete(skillId);
+      loadSkills();
+    } catch (error) {
+      console.error("Failed to delete skill:", error);
+    }
+  };
+
+  const toggleEndorsement = async (skillId: string, isEndorsed: boolean) => {
+    try {
+      if (isEndorsed) {
+        await skillsAPI.unendorse(skillId);
+      } else {
+        await skillsAPI.endorse(skillId);
+      }
+      loadSkills();
+    } catch (error) {
+      console.error("Failed to toggle endorsement:", error);
+    }
+  };
+
+  const handleAddCertificate = async () => {
+    if (newCert.name && newCert.issuer) {
+      try {
+        setAddingCert(true);
+        await certificatesAPI.create({
+          name: newCert.name,
+          issuer: newCert.issuer,
+          credentialId: newCert.certificateId || undefined,
+          credentialUrl: newCert.credlyUrl || undefined,
+          issueDate: newCert.dateEarned || undefined,
+        });
+        setNewCert({
+          name: "",
+          issuer: "",
+          credlyUrl: "",
+          certificateId: "",
+          dateEarned: ""
+        });
+        setShowCertModal(false);
+        loadCertificates();
+      } catch (error) {
+        console.error("Failed to add certificate:", error);
+      } finally {
+        setAddingCert(false);
+      }
+    }
+  };
+
+  const removeCertificate = async (id: string) => {
+    try {
+      await certificatesAPI.delete(id);
+      loadCertificates();
+    } catch (error) {
+      console.error("Failed to delete certificate:", error);
+    }
   };
 
   const handleAddJob = () => {
@@ -393,38 +459,96 @@ export default function Profile() {
           {/* Skills & Endorsements Tab */}
           <TabsContent value="endorsements">
             <Card className="border-muted">
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-secondary" />
                   Skills & Endorsements
                 </CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowAddSkill(true)}
+                  className="gap-2 bg-primary hover:bg-primary/90"
+                  data-testid="button-add-skill"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Skill
+                </Button>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
                   Get endorsed for the skills that define your work. Your endorsements appear on your profile and help others discover your expertise.
                 </p>
                 <Separator />
-                <div className="space-y-3">
-                  {endorsements.map((endorsement) => (
-                    <div key={endorsement.skill} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition">
-                      <div className="flex-1">
-                        <p className="font-medium">{endorsement.skill}</p>
-                        <p className="text-sm text-muted-foreground">{endorsement.count} endorsements</p>
+                
+                {showAddSkill && (
+                  <div className="flex gap-2 p-3 bg-muted/50 rounded-lg">
+                    <Input
+                      placeholder="Enter skill name..."
+                      value={newSkillName}
+                      onChange={(e) => setNewSkillName(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleAddSkill()}
+                      className="flex-1"
+                      data-testid="input-new-skill"
+                    />
+                    <Button
+                      size="sm"
+                      onClick={handleAddSkill}
+                      disabled={addingSkill || !newSkillName.trim()}
+                      data-testid="button-save-skill"
+                    >
+                      {addingSkill ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => { setShowAddSkill(false); setNewSkillName(""); }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                )}
+                
+                {loadingSkills ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : skills.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    No skills added yet. Add skills to showcase your expertise.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {skills.map((skill) => (
+                      <div key={skill.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition" data-testid={`skill-item-${skill.id}`}>
+                        <div className="flex-1">
+                          <p className="font-medium">{skill.name}</p>
+                          <p className="text-sm text-muted-foreground">{skill.endorsementCount} endorsements</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => toggleEndorsement(skill.id, skill.endorsed || false)}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-full transition ${
+                              skill.endorsed
+                                ? "bg-red-100 text-red-600 hover:bg-red-200"
+                                : "bg-primary/10 text-primary hover:bg-primary/20"
+                            }`}
+                            data-testid={`button-endorse-${skill.id}`}
+                          >
+                            <Heart className={`h-4 w-4 ${skill.endorsed ? "fill-current" : ""}`} />
+                            <span className="text-sm font-medium">{skill.endorsed ? "Endorsed" : "Endorse"}</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteSkill(skill.id)}
+                            className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-red-500"
+                            data-testid={`button-delete-skill-${skill.id}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                      <button
-                        onClick={() => toggleEndorsement(endorsement.skill)}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-full transition ${
-                          endorsement.endorsed
-                            ? "bg-red-100 text-red-600 hover:bg-red-200"
-                            : "bg-primary/10 text-primary hover:bg-primary/20"
-                        }`}
-                      >
-                        <Heart className={`h-4 w-4 ${endorsement.endorsed ? "fill-current" : ""}`} />
-                        <span className="text-sm font-medium">Endorse</span>
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -441,6 +565,7 @@ export default function Profile() {
                   size="sm"
                   onClick={() => setShowCertModal(true)}
                   className="gap-2 bg-primary hover:bg-primary/90"
+                  data-testid="button-add-certificate"
                 >
                   <Plus className="h-4 w-4" />
                   Add Certificate
@@ -448,14 +573,18 @@ export default function Profile() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <Separator />
-                {certificates.length === 0 ? (
+                {loadingCerts ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : certificates.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">
                     No certificates yet. Add your credentials to showcase your expertise.
                   </p>
                 ) : (
                   <div className="space-y-3">
                     {certificates.map((cert) => (
-                      <div key={cert.id} className="p-4 border border-muted rounded-lg hover:border-primary/50 transition">
+                      <div key={cert.id} className="p-4 border border-muted rounded-lg hover:border-primary/50 transition" data-testid={`cert-item-${cert.id}`}>
                         <div className="flex justify-between items-start mb-2">
                           <div className="flex-1">
                             <h3 className="font-semibold text-foreground">{cert.name}</h3>
@@ -464,22 +593,26 @@ export default function Profile() {
                           <button
                             onClick={() => removeCertificate(cert.id)}
                             className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-foreground"
+                            data-testid={`button-delete-cert-${cert.id}`}
                           >
                             <X className="h-4 w-4" />
                           </button>
                         </div>
                         <div className="space-y-1 text-xs text-muted-foreground mb-2">
-                          <p>Certificate ID: <span className="font-mono text-foreground">{cert.certificateId}</span></p>
-                          <p>Earned: {cert.dateEarned}</p>
+                          {cert.credentialId && (
+                            <p>Credential ID: <span className="font-mono text-foreground">{cert.credentialId}</span></p>
+                          )}
+                          {cert.issueDate && <p>Earned: {cert.issueDate}</p>}
+                          {cert.expiryDate && <p>Expires: {cert.expiryDate}</p>}
                         </div>
-                        {cert.credlyUrl && (
+                        {cert.credentialUrl && (
                           <a
-                            href={cert.credlyUrl}
+                            href={cert.credentialUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-xs text-primary hover:underline flex items-center gap-1"
                           >
-                            View on Credly →
+                            View Certificate →
                           </a>
                         )}
                       </div>

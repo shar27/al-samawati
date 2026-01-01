@@ -85,3 +85,50 @@ export const savedJobsAPI = {
   unsave: (jobId: string) =>
     fetchAPI(`/saved-jobs/${jobId}`, { method: "DELETE" }),
 };
+
+// Skills & Endorsements
+export const skillsAPI = {
+  getByUser: (userId: string) => fetchAPI(`/users/${userId}/skills`),
+  create: (name: string) =>
+    fetchAPI(`/skills`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  delete: (id: string) =>
+    fetchAPI(`/skills/${id}`, { method: "DELETE" }),
+  endorse: (skillId: string) =>
+    fetchAPI(`/skills/${skillId}/endorse`, { method: "POST" }),
+  unendorse: (skillId: string) =>
+    fetchAPI(`/skills/${skillId}/endorse`, { method: "DELETE" }),
+};
+
+// Certificates
+export const certificatesAPI = {
+  getByUser: (userId: string) => fetchAPI(`/users/${userId}/certificates`),
+  create: (certificate: {
+    name: string;
+    issuer: string;
+    credentialId?: string;
+    credentialUrl?: string;
+    issueDate?: string;
+    expiryDate?: string;
+  }) =>
+    fetchAPI(`/certificates`, {
+      method: "POST",
+      body: JSON.stringify(certificate),
+    }),
+  update: (id: string, updates: Partial<{
+    name: string;
+    issuer: string;
+    credentialId?: string;
+    credentialUrl?: string;
+    issueDate?: string;
+    expiryDate?: string;
+  }>) =>
+    fetchAPI(`/certificates/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }),
+  delete: (id: string) =>
+    fetchAPI(`/certificates/${id}`, { method: "DELETE" }),
+};
