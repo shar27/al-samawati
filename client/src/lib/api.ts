@@ -132,3 +132,79 @@ export const certificatesAPI = {
   delete: (id: string) =>
     fetchAPI(`/certificates/${id}`, { method: "DELETE" }),
 };
+
+// Notifications
+export const notificationsAPI = {
+  getAll: (limit = 20) => fetchAPI(`/notifications?limit=${limit}`),
+  getUnreadCount: () => fetchAPI(`/notifications/unread-count`),
+  markAsRead: (id: string) =>
+    fetchAPI(`/notifications/${id}/read`, { method: "PATCH" }),
+  markAllAsRead: () =>
+    fetchAPI(`/notifications/read-all`, { method: "PATCH" }),
+};
+
+// Marketplace Listings
+export const listingsAPI = {
+  getAll: (params?: {
+    category?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    city?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.category) searchParams.append("category", params.category);
+    if (params?.minPrice !== undefined) searchParams.append("minPrice", params.minPrice.toString());
+    if (params?.maxPrice !== undefined) searchParams.append("maxPrice", params.maxPrice.toString());
+    if (params?.city) searchParams.append("city", params.city);
+    if (params?.search) searchParams.append("search", params.search);
+    if (params?.limit) searchParams.append("limit", params.limit.toString());
+    if (params?.offset) searchParams.append("offset", params.offset.toString());
+    return fetchAPI(`/listings?${searchParams.toString()}`);
+  },
+  getOne: (id: string) => fetchAPI(`/listings/${id}`),
+  create: (listing: {
+    title: string;
+    description: string;
+    price: number;
+    category: string;
+    condition: string;
+    images?: string[];
+    location?: string;
+    city?: string;
+    postcode?: string;
+  }) =>
+    fetchAPI(`/listings`, {
+      method: "POST",
+      body: JSON.stringify(listing),
+    }),
+  update: (id: string, updates: Partial<{
+    title: string;
+    description: string;
+    price: number;
+    category: string;
+    condition: string;
+    images?: string[];
+    location?: string;
+    city?: string;
+    postcode?: string;
+    status: string;
+  }>) =>
+    fetchAPI(`/listings/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }),
+  delete: (id: string) =>
+    fetchAPI(`/listings/${id}`, { method: "DELETE" }),
+  getMyListings: () => fetchAPI(`/my-listings`),
+  save: (listingId: string) =>
+    fetchAPI(`/saved-listings`, {
+      method: "POST",
+      body: JSON.stringify({ listingId }),
+    }),
+  unsave: (listingId: string) =>
+    fetchAPI(`/saved-listings/${listingId}`, { method: "DELETE" }),
+  getSaved: () => fetchAPI(`/saved-listings-market`),
+};

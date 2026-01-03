@@ -24,11 +24,15 @@ import {
   type Skill, type InsertSkill,
   type Endorsement, type InsertEndorsement,
   type Certificate, type InsertCertificate,
+  type Notification, type InsertNotification,
+  type Listing, type InsertListing,
+  type SavedListing, type InsertSavedListing,
   users, posts, comments, reactions, jobs, jobApplications, savedJobs, conversations, messages, liveStreams,
   advertisers, adCampaigns, adCreatives, mosques, mosqueMemberships, fundraisingCampaigns, donations,
-  imamServices, imamAvailability, imamBookings, imamReviews, skills, endorsements, certificates
+  imamServices, imamAvailability, imamBookings, imamReviews, skills, endorsements, certificates, notifications,
+  listings, savedListings
 } from "@shared/schema";
-import { eq, and, desc, or, lte, gte, sql } from "drizzle-orm";
+import { eq, and, desc, or, lte, gte, sql, ilike, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -187,6 +191,28 @@ export interface IStorage {
   getCertificatesByUser(userId: string): Promise<Certificate[]>;
   updateCertificate(id: string, updates: Partial<InsertCertificate>): Promise<Certificate | undefined>;
   deleteCertificate(id: string): Promise<void>;
+  
+  // Notification operations
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  getNotificationsByUser(userId: string, limit?: number): Promise<Notification[]>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
+  markNotificationAsRead(id: string): Promise<void>;
+  markAllNotificationsAsRead(userId: string): Promise<void>;
+  
+  // Listing operations
+  createListing(listing: InsertListing): Promise<Listing>;
+  getListing(id: string): Promise<Listing | undefined>;
+  getListings(options?: { category?: string; minPrice?: number; maxPrice?: number; city?: string; status?: string; limit?: number; offset?: number }): Promise<Listing[]>;
+  getListingsBySeller(sellerId: string): Promise<Listing[]>;
+  updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing | undefined>;
+  deleteListing(id: string): Promise<void>;
+  incrementListingViews(id: string): Promise<void>;
+  
+  // Saved Listing operations
+  saveListing(savedListing: InsertSavedListing): Promise<SavedListing>;
+  unsaveListing(userId: string, listingId: string): Promise<void>;
+  getSavedListings(userId: string): Promise<Listing[]>;
+  isListingSaved(userId: string, listingId: string): Promise<boolean>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -813,6 +839,155 @@ export class DrizzleStorage implements IStorage {
 
   async deleteCertificate(id: string): Promise<void> {
     await db.delete(certificates).where(eq(certificates.id, id));
+  }
+
+  // Notification operations
+  async createNotification(insertNotification: InsertNotification): Promise<Notification> {
+    // Don't notify yourself
+    if (insertNotification.userId === insertNotification.actorId) {
+      return {} as Notification;
+    }
+    const [notification] = await db.insert(notifications).values(insertNotification).returning();
+    return notification;
+  }
+
+  async getNotificationsByUser(userId: string, limit: number = 20): Promise<Notification[]> {
+    return db.select().from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit);
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(notifications)
+      .where(and(eq(notifications.userId, userId), eq(notifications.read, false)));
+    return result[0]?.count || 0;
+  }
+
+  async markNotificationAsRead(id: string): Promise<void> {
+    await db.update(notifications).set({ read: true }).where(eq(notifications.id, id));
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<void> {
+    await db.update(notifications).set({ read: true }).where(eq(notifications.userId, userId));
+  }
+
+  // Listing operations
+  async createListing(listing: InsertListing): Promise<Listing> {
+    const [newListing] = await db.insert(listings).values(listing).returning();
+    return newListing;
+  }
+
+  async getListing(id: string): Promise<Listing | undefined> {
+    const [listing] = await db.select().from(listings).where(eq(listings.id, id));
+    return listing;
+  }
+
+  async getListings(options?: { 
+    category?: string; 
+    minPrice?: number; 
+    maxPrice?: number; 
+    city?: string; 
+    status?: string;
+    search?: string;
+    limit?: number; 
+    offset?: number 
+  }): Promise<Listing[]> {
+    const conditions = [];
+    
+    if (options?.status) {
+      conditions.push(eq(listings.status, options.status));
+    } else {
+      conditions.push(eq(listings.status, "active"));
+    }
+    
+    if (options?.category) {
+      conditions.push(eq(listings.category, options.category));
+    }
+    
+    if (options?.minPrice !== undefined) {
+      conditions.push(gte(listings.price, options.minPrice));
+    }
+    
+    if (options?.maxPrice !== undefined) {
+      conditions.push(lte(listings.price, options.maxPrice));
+    }
+    
+    if (options?.city) {
+      conditions.push(ilike(listings.city, `%${options.city}%`));
+    }
+    
+    if (options?.search) {
+      conditions.push(
+        or(
+          ilike(listings.title, `%${options.search}%`),
+          ilike(listings.description, `%${options.search}%`)
+        )
+      );
+    }
+    
+    return db.select().from(listings)
+      .where(and(...conditions))
+      .orderBy(desc(listings.createdAt))
+      .limit(options?.limit || 50)
+      .offset(options?.offset || 0);
+  }
+
+  async getListingsBySeller(sellerId: string): Promise<Listing[]> {
+    return db.select().from(listings)
+      .where(eq(listings.sellerId, sellerId))
+      .orderBy(desc(listings.createdAt));
+  }
+
+  async updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing | undefined> {
+    const [listing] = await db.update(listings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(listings.id, id))
+      .returning();
+    return listing;
+  }
+
+  async deleteListing(id: string): Promise<void> {
+    await db.update(listings)
+      .set({ status: "deleted" })
+      .where(eq(listings.id, id));
+  }
+
+  async incrementListingViews(id: string): Promise<void> {
+    await db.update(listings)
+      .set({ views: sql`${listings.views} + 1` })
+      .where(eq(listings.id, id));
+  }
+
+  // Saved Listing operations
+  async saveListing(savedListing: InsertSavedListing): Promise<SavedListing> {
+    const [saved] = await db.insert(savedListings).values(savedListing).returning();
+    return saved;
+  }
+
+  async unsaveListing(userId: string, listingId: string): Promise<void> {
+    await db.delete(savedListings)
+      .where(and(eq(savedListings.userId, userId), eq(savedListings.listingId, listingId)));
+  }
+
+  async getSavedListings(userId: string): Promise<Listing[]> {
+    const saved = await db.select({ listingId: savedListings.listingId })
+      .from(savedListings)
+      .where(eq(savedListings.userId, userId));
+    
+    if (saved.length === 0) return [];
+    
+    const listingIds = saved.map(s => s.listingId);
+    return db.select().from(listings)
+      .where(inArray(listings.id, listingIds))
+      .orderBy(desc(listings.createdAt));
+  }
+
+  async isListingSaved(userId: string, listingId: string): Promise<boolean> {
+    const [saved] = await db.select().from(savedListings)
+      .where(and(eq(savedListings.userId, userId), eq(savedListings.listingId, listingId)));
+    return !!saved;
   }
 }
 

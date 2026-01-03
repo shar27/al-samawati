@@ -125,9 +125,7 @@ export default function SearchPage() {
                         </Badge>
                       ))}
                     </div>
-                    <Button className="w-full bg-primary hover:bg-primary/90" size="sm">
-                      View Profile
-                    </Button>
+                    <Button className="w-full mt-4 bg-primary hover:bg-primary/90" onClick={() => window.location.href = '/profile'} data-testid="button-view-profile">View Profile</Button>
                   </CardContent>
                 </Card>
               ))

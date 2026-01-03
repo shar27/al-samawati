@@ -6,7 +6,7 @@ import { PROFESSIONALS, CATEGORIES } from "@/lib/constants";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
 import { useEffect } from "react";
-import heroImage from "@assets/generated_images/flat_vector_illustration_of_muslim_professionals_in_undraw_style.png";
+import heroImage from "@assets/generated_images/muslimspro.png";
 
 export default function Home() {
   const { isAuthenticated } = useAuth();

@@ -1,14 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, Award, Trophy, Linkedin, Share2, Plus, X, Briefcase, Users, Image as ImageIcon, Loader2 } from "lucide-react";
+import { Heart, Award, Trophy, Plus, X, Briefcase, Users, Image as ImageIcon, Loader2, Search } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { skillsAPI, certificatesAPI } from "@/lib/api";
@@ -40,10 +39,11 @@ interface JobPosting {
   postedAt: string;
 }
 
-interface Mosque {
-  id: number;
+interface MosqueData {
+  id: string;
   name: string;
-  location: string;
+  city?: string;
+  country?: string;
 }
 
 interface NetworkUser {
@@ -65,15 +65,7 @@ export default function Profile() {
   const { user: currentUser } = useAuth();
 
   const [hiringStatus, setHiringStatus] = useState<"hiring" | "open-to-work" | "not-hiring">("open-to-work");
-  const [jobPostings, setJobPostings] = useState<JobPosting[]>([
-    {
-      id: 1,
-      title: "Senior React Developer",
-      description: "Looking for an experienced React developer to join our team on a contract basis.",
-      postedAt: "3 days ago"
-    }
-  ]);
-
+  const [jobPostings, setJobPostings] = useState<JobPosting[]>([]);
   const [skills, setSkills] = useState<SkillWithEndorsements[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
@@ -83,23 +75,71 @@ export default function Profile() {
   const [newSkillName, setNewSkillName] = useState("");
   const [showAddSkill, setShowAddSkill] = useState(false);
 
+  const [affiliatedMosque, setAffiliatedMosque] = useState<MosqueData | null>(null);
+  const [mosques, setMosques] = useState<MosqueData[]>([]);
+  const [mosqueSearch, setMosqueSearch] = useState("");
+  const [loadingMosques, setLoadingMosques] = useState(false);
+
+  const [featuredImages, setFeaturedImages] = useState<FeaturedImage[]>([]);
+  const [openToMentoring, setOpenToMentoring] = useState(true);
+  const [showCertModal, setShowCertModal] = useState(false);
+  const [showJobModal, setShowJobModal] = useState(false);
+  const [showMosqueModal, setShowMosqueModal] = useState(false);
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [showAddImage, setShowAddImage] = useState(false);
+
+  const [editForm, setEditForm] = useState({ name: "", title: "" });
+  const [newImageForm, setNewImageForm] = useState({ url: "", title: "" });
+  const [newJob, setNewJob] = useState({ title: "", description: "" });
+  const [newCert, setNewCert] = useState({
+    name: "",
+    issuer: "",
+    credlyUrl: "",
+    certificateId: "",
+    dateEarned: ""
+  });
+
+  const networkUsers: NetworkUser[] = [];
+
   useEffect(() => {
     if (currentUser?.id) {
       loadSkills();
       loadCertificates();
+      searchMosques();
+      setEditForm({ name: currentUser.name || "", title: currentUser.title || "" });
     }
   }, [currentUser?.id]);
+
+ const searchMosques = async () => {
+  if (mosqueSearch.length < 2) return;
+  try {
+    setLoadingMosques(true);
+    const res = await fetch(`/api/mosques/search?query=${encodeURIComponent(mosqueSearch)}`);
+    if (res.ok) {
+      const data = await res.json();
+      setMosques(data);
+    }
+  } catch (error) {
+    console.error("Failed to search mosques:", error);
+  } finally {
+    setLoadingMosques(false);
+  }
+};
+
+  const filteredMosques = mosques.filter(m =>
+    m.name.toLowerCase().includes(mosqueSearch.toLowerCase()) ||
+    m.city?.toLowerCase().includes(mosqueSearch.toLowerCase())
+  );
 
   const loadSkills = async () => {
     if (!currentUser?.id) return;
     try {
       setLoadingSkills(true);
       const data = await skillsAPI.getByUser(currentUser.id);
-      const skillsWithEndorseStatus = data.map((skill: SkillWithEndorsements) => ({
+      setSkills(data.map((skill: SkillWithEndorsements) => ({
         ...skill,
         endorsed: skill.endorsements.some((e) => e.endorserId === currentUser.id),
-      }));
-      setSkills(skillsWithEndorseStatus);
+      })));
     } catch (error) {
       console.error("Failed to load skills:", error);
     } finally {
@@ -119,54 +159,6 @@ export default function Profile() {
       setLoadingCerts(false);
     }
   };
-
-  const [featuredImages, setFeaturedImages] = useState<FeaturedImage[]>([
-    { id: 1, url: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=400&h=400&fit=crop", title: "Team Project", addedAt: "2 weeks ago" },
-    { id: 2, url: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=400&h=400&fit=crop", title: "Conference Speaking", addedAt: "1 month ago" },
-  ]);
-
-  const [openToMentoring, setOpenToMentoring] = useState(true);
-  const [showShareModal, setShowShareModal] = useState(false);
-  const [showCertModal, setShowCertModal] = useState(false);
-  const [showJobModal, setShowJobModal] = useState(false);
-  const [showMosqueModal, setShowMosqueModal] = useState(false);
-  const [showEditProfile, setShowEditProfile] = useState(false);
-  const [showAddImage, setShowAddImage] = useState(false);
-  const [affiliatedMosque, setAffiliatedMosque] = useState("Masjid Al-Noor");
-  
-  const [editForm, setEditForm] = useState({ name: currentUser?.name, title: currentUser?.title });
-  const [newImageForm, setNewImageForm] = useState({ url: "", title: "" });
-
-  const mosques: Mosque[] = [
-    { id: 1, name: "Masjid Al-Noor", location: "London, UK" },
-    { id: 2, name: "Islamic Center of America", location: "Chicago, USA" },
-    { id: 3, name: "East London Mosque", location: "London, UK" },
-    { id: 4, name: "Jami Masjid", location: "New York, USA" },
-    { id: 5, name: "Dar Al-Hijra", location: "Washington DC, USA" },
-    { id: 6, name: "Islamic Society of North America", location: "Toronto, Canada" },
-    { id: 7, name: "Central Mosque", location: "Manchester, UK" },
-    { id: 8, name: "Muslim Community Center", location: "Los Angeles, USA" },
-    { id: 9, name: "Badr Mosque", location: "Birmingham, UK" },
-    { id: 10, name: "Shaikh Zaid Mosque", location: "Abu Dhabi, UAE" },
-  ];
-
-  const networkUsers: NetworkUser[] = [
-    { id: 1, name: "Fatima Khan", title: "Product Manager", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100", mosques: ["Masjid Al-Noor"] },
-    { id: 2, name: "Omar Hassan", title: "UX Designer", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100", mosques: ["Masjid Al-Noor"] },
-    { id: 3, name: "Aisha Mohammad", title: "Data Scientist", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100", mosques: ["Masjid Al-Noor"] },
-  ];
-
-  const [newJob, setNewJob] = useState({
-    title: "",
-    description: ""
-  });
-  const [newCert, setNewCert] = useState({
-    name: "",
-    issuer: "",
-    credlyUrl: "",
-    certificateId: "",
-    dateEarned: ""
-  });
 
   const handleAddSkill = async () => {
     if (!newSkillName.trim()) return;
@@ -206,30 +198,23 @@ export default function Profile() {
   };
 
   const handleAddCertificate = async () => {
-    if (newCert.name && newCert.issuer) {
-      try {
-        setAddingCert(true);
-        await certificatesAPI.create({
-          name: newCert.name,
-          issuer: newCert.issuer,
-          credentialId: newCert.certificateId || undefined,
-          credentialUrl: newCert.credlyUrl || undefined,
-          issueDate: newCert.dateEarned || undefined,
-        });
-        setNewCert({
-          name: "",
-          issuer: "",
-          credlyUrl: "",
-          certificateId: "",
-          dateEarned: ""
-        });
-        setShowCertModal(false);
-        loadCertificates();
-      } catch (error) {
-        console.error("Failed to add certificate:", error);
-      } finally {
-        setAddingCert(false);
-      }
+    if (!newCert.name || !newCert.issuer) return;
+    try {
+      setAddingCert(true);
+      await certificatesAPI.create({
+        name: newCert.name,
+        issuer: newCert.issuer,
+        credentialId: newCert.certificateId || undefined,
+        credentialUrl: newCert.credlyUrl || undefined,
+        issueDate: newCert.dateEarned || undefined,
+      });
+      setNewCert({ name: "", issuer: "", credlyUrl: "", certificateId: "", dateEarned: "" });
+      setShowCertModal(false);
+      loadCertificates();
+    } catch (error) {
+      console.error("Failed to add certificate:", error);
+    } finally {
+      setAddingCert(false);
     }
   };
 
@@ -244,12 +229,7 @@ export default function Profile() {
 
   const handleAddJob = () => {
     if (newJob.title && newJob.description) {
-      const job: JobPosting = {
-        id: jobPostings.length + 1,
-        ...newJob,
-        postedAt: "now"
-      };
-      setJobPostings([...jobPostings, job]);
+      setJobPostings([...jobPostings, { id: Date.now(), ...newJob, postedAt: "now" }]);
       setNewJob({ title: "", description: "" });
       setShowJobModal(false);
     }
@@ -259,23 +239,25 @@ export default function Profile() {
     setJobPostings(jobPostings.filter(j => j.id !== id));
   };
 
-  const handleEditProfile = () => {
-    if (editForm.name && editForm.title) {
-      const updated = { ...currentUser, name: editForm.name, title: editForm.title };
-      setCurrentUser(updated);
-      localStorage.setItem("currentUser", JSON.stringify(updated));
+  const handleEditProfile = async () => {
+    if (!editForm.name || !editForm.title) return;
+    try {
+      await fetch(`/api/users/${currentUser?.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: editForm.name, title: editForm.title }),
+      });
       setShowEditProfile(false);
+      window.location.reload();
+    } catch (error) {
+      console.error("Failed to update profile:", error);
     }
   };
 
   const handleAddImage = () => {
     if (newImageForm.url && newImageForm.title) {
-      const img: FeaturedImage = {
-        id: featuredImages.length + 1,
-        ...newImageForm,
-        addedAt: "now"
-      };
-      setFeaturedImages([img, ...featuredImages]);
+      setFeaturedImages([{ id: Date.now(), ...newImageForm, addedAt: "now" }, ...featuredImages]);
       setNewImageForm({ url: "", title: "" });
       setShowAddImage(false);
     }
@@ -289,7 +271,6 @@ export default function Profile() {
     switch (hiringStatus) {
       case "hiring": return "bg-green-500";
       case "open-to-work": return "bg-blue-500";
-      case "not-hiring": return "bg-gray-400";
       default: return "bg-gray-400";
     }
   };
@@ -298,8 +279,7 @@ export default function Profile() {
     switch (hiringStatus) {
       case "hiring": return "Hiring";
       case "open-to-work": return "Open to Work";
-      case "not-hiring": return "Not Hiring";
-      default: return "";
+      default: return "Not Hiring";
     }
   };
 
@@ -312,8 +292,8 @@ export default function Profile() {
             <div className="flex flex-col md:flex-row gap-6 items-start md:items-center">
               <div className="relative">
                 <Avatar className="h-24 w-24">
-                  <AvatarImage src={currentUser?.avatar} />
-                  <AvatarFallback>{currentUser?.name[0]}</AvatarFallback>
+                  <AvatarImage src={currentUser?.avatar || undefined} />
+                  <AvatarFallback>{currentUser?.name?.[0] || "?"}</AvatarFallback>
                 </Avatar>
                 {hiringStatus !== "not-hiring" && (
                   <div className={`absolute bottom-0 right-0 ${getStatusColor()} rounded-full px-2 py-1 text-white text-xs font-bold border-2 border-background whitespace-nowrap`}>
@@ -322,11 +302,11 @@ export default function Profile() {
                 )}
               </div>
               <div className="flex-1">
-                <h1 className="text-3xl font-display font-bold text-foreground">{currentUser?.name}</h1>
+                <h1 className="text-3xl font-display font-bold">{currentUser?.name}</h1>
                 <p className="text-lg text-primary font-medium mb-2">{currentUser?.title}</p>
-                <p className="text-muted-foreground mb-4">Muslim Professional • Empowering the Ummah through skilled work</p>
+                <p className="text-muted-foreground mb-4">Muslim Professional</p>
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => setShowEditProfile(true)} size="sm" className="bg-primary hover:bg-primary/90">Edit Profile</Button>
+                  <Button onClick={() => setShowEditProfile(true)} size="sm">Edit Profile</Button>
                   <Button variant="outline" size="sm">View Public Profile</Button>
                 </div>
               </div>
@@ -335,54 +315,42 @@ export default function Profile() {
         </Card>
 
         <Tabs defaultValue="featured" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6 mb-8 h-12">
-            <TabsTrigger value="featured" className="text-base">Featured</TabsTrigger>
-            <TabsTrigger value="endorsements" className="text-base">Skills</TabsTrigger>
-            <TabsTrigger value="certificates" className="text-base">Certificates</TabsTrigger>
-            <TabsTrigger value="jobs" className="text-base">Jobs Posted</TabsTrigger>
-            <TabsTrigger value="community" className="text-base">Community</TabsTrigger>
-            <TabsTrigger value="mentoring" className="text-base">Mentoring</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-6 h-12">
+            <TabsTrigger value="featured">Featured</TabsTrigger>
+            <TabsTrigger value="endorsements">Skills</TabsTrigger>
+            <TabsTrigger value="certificates">Certs</TabsTrigger>
+            <TabsTrigger value="jobs">Jobs</TabsTrigger>
+            <TabsTrigger value="community">Community</TabsTrigger>
+            <TabsTrigger value="mentoring">Mentoring</TabsTrigger>
           </TabsList>
 
-          {/* Featured Images Tab */}
+          {/* Featured Tab */}
           <TabsContent value="featured">
-            <Card className="border-muted">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
-                  <ImageIcon className="h-5 w-5 text-secondary" />
-                  Featured Gallery
+                  <ImageIcon className="h-5 w-5" /> Featured Gallery
                 </CardTitle>
-                <Button
-                  size="sm"
-                  onClick={() => setShowAddImage(true)}
-                  className="gap-2 bg-primary hover:bg-primary/90"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Image
+                <Button size="sm" onClick={() => setShowAddImage(true)}>
+                  <Plus className="h-4 w-4 mr-2" /> Add Image
                 </Button>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <Separator />
+              <CardContent>
                 {featuredImages.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    No featured images yet. Add images to showcase your work and projects.
-                  </p>
+                  <p className="text-muted-foreground text-center py-8">No featured images yet.</p>
                 ) : (
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     {featuredImages.map((img) => (
-                      <div key={img.id} className="relative group rounded-lg overflow-hidden border border-muted hover:border-primary/50 transition">
+                      <div key={img.id} className="relative group rounded-lg overflow-hidden border">
                         <img src={img.url} alt={img.title} className="w-full h-32 object-cover" />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition flex items-center justify-center opacity-0 group-hover:opacity-100">
-                          <button
-                            onClick={() => removeImage(img.id)}
-                            className="p-2 bg-red-500 hover:bg-red-600 rounded-full text-white transition"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
+                        <button
+                          onClick={() => removeImage(img.id)}
+                          className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                         <div className="p-2 text-xs">
                           <p className="font-medium truncate">{img.title}</p>
-                          <p className="text-muted-foreground">{img.addedAt}</p>
                         </div>
                       </div>
                     ))}
@@ -392,94 +360,18 @@ export default function Profile() {
             </Card>
           </TabsContent>
 
-          {/* Jobs Posted Tab */}
-          <TabsContent value="jobs">
-            <Card className="border-muted">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2">
-                  <Briefcase className="h-5 w-5 text-secondary" />
-                  Jobs & Opportunities
-                </CardTitle>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-2 mr-4">
-                    <label className="text-sm font-medium">Hiring Status:</label>
-                    <select
-                      value={hiringStatus}
-                      onChange={(e) => setHiringStatus(e.target.value as any)}
-                      className="px-3 py-1 text-sm border border-muted rounded-lg bg-background text-foreground"
-                    >
-                      <option value="hiring">Hiring</option>
-                      <option value="open-to-work">Open to Work</option>
-                      <option value="not-hiring">Not Hiring</option>
-                    </select>
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() => setShowJobModal(true)}
-                    className="gap-2 bg-primary hover:bg-primary/90"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Post Job
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Separator />
-                {jobPostings.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    No jobs posted yet. Post a job opportunity to find collaborators.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {jobPostings.map((job) => (
-                      <div key={job.id} className="p-4 border border-muted rounded-lg hover:border-primary/50 transition">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-foreground">{job.title}</h3>
-                            <p className="text-sm text-muted-foreground mt-1">{job.description}</p>
-                          </div>
-                          <button
-                            onClick={() => removeJob(job.id)}
-                            className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-foreground ml-2 shrink-0"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-3">
-                          Posted {job.postedAt}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Skills & Endorsements Tab */}
+          {/* Skills Tab */}
           <TabsContent value="endorsements">
-            <Card className="border-muted">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
-                  <Trophy className="h-5 w-5 text-secondary" />
-                  Skills & Endorsements
+                  <Trophy className="h-5 w-5" /> Skills & Endorsements
                 </CardTitle>
-                <Button
-                  size="sm"
-                  onClick={() => setShowAddSkill(true)}
-                  className="gap-2 bg-primary hover:bg-primary/90"
-                  data-testid="button-add-skill"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Skill
+                <Button size="sm" onClick={() => setShowAddSkill(true)}>
+                  <Plus className="h-4 w-4 mr-2" /> Add Skill
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Get endorsed for the skills that define your work. Your endorsements appear on your profile and help others discover your expertise.
-                </p>
-                <Separator />
-                
                 {showAddSkill && (
                   <div className="flex gap-2 p-3 bg-muted/50 rounded-lg">
                     <Input
@@ -487,61 +379,34 @@ export default function Profile() {
                       value={newSkillName}
                       onChange={(e) => setNewSkillName(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && handleAddSkill()}
-                      className="flex-1"
-                      data-testid="input-new-skill"
                     />
-                    <Button
-                      size="sm"
-                      onClick={handleAddSkill}
-                      disabled={addingSkill || !newSkillName.trim()}
-                      data-testid="button-save-skill"
-                    >
+                    <Button size="sm" onClick={handleAddSkill} disabled={addingSkill}>
                       {addingSkill ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add"}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => { setShowAddSkill(false); setNewSkillName(""); }}
-                    >
-                      Cancel
-                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setShowAddSkill(false)}>Cancel</Button>
                   </div>
                 )}
-                
                 {loadingSkills ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                  </div>
+                  <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
                 ) : skills.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    No skills added yet. Add skills to showcase your expertise.
-                  </p>
+                  <p className="text-muted-foreground text-center py-8">No skills added yet.</p>
                 ) : (
                   <div className="space-y-3">
                     {skills.map((skill) => (
-                      <div key={skill.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition" data-testid={`skill-item-${skill.id}`}>
-                        <div className="flex-1">
+                      <div key={skill.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted">
+                        <div>
                           <p className="font-medium">{skill.name}</p>
                           <p className="text-sm text-muted-foreground">{skill.endorsementCount} endorsements</p>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => toggleEndorsement(skill.id, skill.endorsed || false)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-full transition ${
-                              skill.endorsed
-                                ? "bg-red-100 text-red-600 hover:bg-red-200"
-                                : "bg-primary/10 text-primary hover:bg-primary/20"
-                            }`}
-                            data-testid={`button-endorse-${skill.id}`}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-full ${skill.endorsed ? "bg-red-100 text-red-600" : "bg-primary/10 text-primary"}`}
                           >
                             <Heart className={`h-4 w-4 ${skill.endorsed ? "fill-current" : ""}`} />
-                            <span className="text-sm font-medium">{skill.endorsed ? "Endorsed" : "Endorse"}</span>
+                            {skill.endorsed ? "Endorsed" : "Endorse"}
                           </button>
-                          <button
-                            onClick={() => handleDeleteSkill(skill.id)}
-                            className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-red-500"
-                            data-testid={`button-delete-skill-${skill.id}`}
-                          >
+                          <button onClick={() => handleDeleteSkill(skill.id)} className="p-1 hover:text-red-500">
                             <X className="h-4 w-4" />
                           </button>
                         </div>
@@ -555,63 +420,36 @@ export default function Profile() {
 
           {/* Certificates Tab */}
           <TabsContent value="certificates">
-            <Card className="border-muted">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
-                  <Award className="h-5 w-5 text-secondary" />
-                  Certificates & Credentials
+                  <Award className="h-5 w-5" /> Certificates
                 </CardTitle>
-                <Button
-                  size="sm"
-                  onClick={() => setShowCertModal(true)}
-                  className="gap-2 bg-primary hover:bg-primary/90"
-                  data-testid="button-add-certificate"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Certificate
+                <Button size="sm" onClick={() => setShowCertModal(true)}>
+                  <Plus className="h-4 w-4 mr-2" /> Add Certificate
                 </Button>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <Separator />
+              <CardContent>
                 {loadingCerts ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                  </div>
+                  <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
                 ) : certificates.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    No certificates yet. Add your credentials to showcase your expertise.
-                  </p>
+                  <p className="text-muted-foreground text-center py-8">No certificates yet.</p>
                 ) : (
                   <div className="space-y-3">
                     {certificates.map((cert) => (
-                      <div key={cert.id} className="p-4 border border-muted rounded-lg hover:border-primary/50 transition" data-testid={`cert-item-${cert.id}`}>
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-foreground">{cert.name}</h3>
+                      <div key={cert.id} className="p-4 border rounded-lg">
+                        <div className="flex justify-between">
+                          <div>
+                            <h3 className="font-semibold">{cert.name}</h3>
                             <p className="text-sm text-muted-foreground">{cert.issuer}</p>
+                            {cert.issueDate && <p className="text-xs text-muted-foreground">Earned: {cert.issueDate}</p>}
                           </div>
-                          <button
-                            onClick={() => removeCertificate(cert.id)}
-                            className="p-1 hover:bg-muted rounded-full transition text-muted-foreground hover:text-foreground"
-                            data-testid={`button-delete-cert-${cert.id}`}
-                          >
+                          <button onClick={() => removeCertificate(cert.id)} className="p-1 hover:text-red-500">
                             <X className="h-4 w-4" />
                           </button>
                         </div>
-                        <div className="space-y-1 text-xs text-muted-foreground mb-2">
-                          {cert.credentialId && (
-                            <p>Credential ID: <span className="font-mono text-foreground">{cert.credentialId}</span></p>
-                          )}
-                          {cert.issueDate && <p>Earned: {cert.issueDate}</p>}
-                          {cert.expiryDate && <p>Expires: {cert.expiryDate}</p>}
-                        </div>
                         {cert.credentialUrl && (
-                          <a
-                            href={cert.credentialUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-primary hover:underline flex items-center gap-1"
-                          >
+                          <a href={cert.credentialUrl} target="_blank" className="text-xs text-primary hover:underline">
                             View Certificate →
                           </a>
                         )}
@@ -623,60 +461,71 @@ export default function Profile() {
             </Card>
           </TabsContent>
 
+          {/* Jobs Tab */}
+          <TabsContent value="jobs">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <Briefcase className="h-5 w-5" /> Jobs Posted
+                </CardTitle>
+                <div className="flex items-center gap-4">
+                  <select
+                    value={hiringStatus}
+                    onChange={(e) => setHiringStatus(e.target.value as any)}
+                    className="px-3 py-1 text-sm border rounded-lg"
+                  >
+                    <option value="hiring">Hiring</option>
+                    <option value="open-to-work">Open to Work</option>
+                    <option value="not-hiring">Not Hiring</option>
+                  </select>
+                  <Button size="sm" onClick={() => setShowJobModal(true)}>
+                    <Plus className="h-4 w-4 mr-2" /> Post Job
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {jobPostings.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-8">No jobs posted yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {jobPostings.map((job) => (
+                      <div key={job.id} className="p-4 border rounded-lg">
+                        <div className="flex justify-between">
+                          <div>
+                            <h3 className="font-semibold">{job.title}</h3>
+                            <p className="text-sm text-muted-foreground">{job.description}</p>
+                            <p className="text-xs text-muted-foreground mt-2">Posted {job.postedAt}</p>
+                          </div>
+                          <button onClick={() => removeJob(job.id)} className="p-1 hover:text-red-500">
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           {/* Community Tab */}
           <TabsContent value="community">
-            <Card className="border-muted">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-secondary" />
-                  Mosque Affiliation & Network
+                  <Users className="h-5 w-5" /> Mosque Affiliation
                 </CardTitle>
-                <Button
-                  size="sm"
-                  onClick={() => setShowMosqueModal(true)}
-                  className="gap-2 bg-primary hover:bg-primary/90"
-                >
-                  <Plus className="h-4 w-4" />
-                  Change Mosque
+                <Button size="sm" onClick={() => setShowMosqueModal(true)}>
+                  <Plus className="h-4 w-4 mr-2" /> {affiliatedMosque ? "Change" : "Select"} Mosque
                 </Button>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <Separator />
-                
+              <CardContent>
                 <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-                  <p className="text-sm text-muted-foreground mb-2">Your Mosque Affiliation</p>
-                  <p className="font-semibold text-lg">{affiliatedMosque}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    You pray at this mosque and connect with community members
-                  </p>
-                </div>
-
-                <div>
-                  <h3 className="font-semibold mb-3 flex items-center gap-2">
-                    <Users className="h-4 w-4" />
-                    In Common ({networkUsers.filter(u => u.mosques.includes(affiliatedMosque)).length})
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-3">
-                    Other professionals in your network who also pray at {affiliatedMosque}
-                  </p>
-                  <div className="space-y-2">
-                    {networkUsers
-                      .filter(u => u.mosques.includes(affiliatedMosque))
-                      .map((user) => (
-                        <div key={user.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition">
-                          <div className="flex items-center gap-3">
-                            <img src={user.avatar} alt={user.name} className="h-10 w-10 rounded-full object-cover" />
-                            <div>
-                              <p className="font-medium text-sm">{user.name}</p>
-                              <p className="text-xs text-muted-foreground">{user.title}</p>
-                            </div>
-                          </div>
-                          <Button variant="outline" size="sm">
-                            Connect
-                          </Button>
-                        </div>
-                      ))}
-                  </div>
+                  <p className="text-sm text-muted-foreground mb-2">Your Mosque</p>
+                  <p className="font-semibold text-lg">{affiliatedMosque?.name || "Not selected"}</p>
+                  {affiliatedMosque?.city && (
+                    <p className="text-xs text-muted-foreground">{affiliatedMosque.city}</p>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -684,56 +533,29 @@ export default function Profile() {
 
           {/* Mentoring Tab */}
           <TabsContent value="mentoring">
-            <Card className="border-muted">
+            <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Heart className="h-5 w-5 text-secondary" />
-                  Mentoring & Collaboration
+                  <Heart className="h-5 w-5" /> Mentoring
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <Separator />
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground mb-1">Open to Mentoring</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Let others know you're available to mentor and share your expertise with the Muslim professional community.
-                      </p>
-                    </div>
-                    <Switch
-                      checked={openToMentoring}
-                      onCheckedChange={setOpenToMentoring}
-                      className="ml-4 shrink-0"
-                    />
+              <CardContent>
+                <div className="flex items-center justify-between p-4 bg-muted/30 rounded-lg">
+                  <div>
+                    <h3 className="font-semibold">Open to Mentoring</h3>
+                    <p className="text-sm text-muted-foreground">Let others know you're available to mentor.</p>
                   </div>
-
-                  {openToMentoring && (
-                    <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 space-y-3">
-                      <p className="text-sm font-medium text-foreground">Mentoring Details</p>
-                      <div className="space-y-3">
-                        <div className="space-y-2">
-                          <Label htmlFor="mentoring-topics">Topics You Can Mentor On</Label>
-                          <Textarea
-                            id="mentoring-topics"
-                            placeholder="e.g., Web Development, Career Growth, Islamic Finance, etc."
-                            className="min-h-20"
-                            defaultValue="Web Development, Full Stack Engineering, Career Growth in Tech"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="mentoring-availability">Availability</Label>
-                          <select className="w-full px-3 py-2 border border-muted rounded-lg bg-background text-foreground">
-                            <option>2-3 hours per week</option>
-                            <option>5-10 hours per week</option>
-                            <option>10+ hours per week</option>
-                          </select>
-                        </div>
-                        <Button className="w-full bg-primary hover:bg-primary/90">Save Mentoring Profile</Button>
-                      </div>
-                    </div>
-                  )}
+                  <Switch checked={openToMentoring} onCheckedChange={setOpenToMentoring} />
                 </div>
+                {openToMentoring && (
+                  <div className="mt-4 p-4 bg-primary/5 border border-primary/20 rounded-lg space-y-3">
+                    <div className="space-y-2">
+                      <Label>Topics You Can Mentor On</Label>
+                      <Textarea placeholder="e.g., Web Development, Career Growth..." className="min-h-20" />
+                    </div>
+                    <Button className="w-full">Save Mentoring Profile</Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -744,36 +566,20 @@ export default function Profile() {
       {showEditProfile && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <Card className="w-full max-w-md">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Edit Profile</CardTitle>
-              <button onClick={() => setShowEditProfile(false)} className="hover:opacity-80">
-                <X className="h-5 w-5" />
-              </button>
+              <button onClick={() => setShowEditProfile(false)}><X className="h-5 w-5" /></button>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="edit-name">Name</Label>
-                <Input
-                  id="edit-name"
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  placeholder="Your full name"
-                />
+                <Label>Name</Label>
+                <Input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-title">Headline</Label>
-                <Input
-                  id="edit-title"
-                  value={editForm.title}
-                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-                  placeholder="e.g., Senior Developer at Tech Co"
-                />
+                <Label>Headline</Label>
+                <Input value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
               </div>
-              <Button
-                onClick={handleEditProfile}
-                disabled={!editForm.name || !editForm.title}
-                className="w-full bg-primary hover:bg-primary/90"
-              >
+              <Button onClick={handleEditProfile} disabled={!editForm.name || !editForm.title} className="w-full">
                 Save Changes
               </Button>
             </CardContent>
@@ -785,36 +591,20 @@ export default function Profile() {
       {showAddImage && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <Card className="w-full max-w-md">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Add Featured Image</CardTitle>
-              <button onClick={() => setShowAddImage(false)} className="hover:opacity-80">
-                <X className="h-5 w-5" />
-              </button>
+              <button onClick={() => setShowAddImage(false)}><X className="h-5 w-5" /></button>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="img-url">Image URL</Label>
-                <Input
-                  id="img-url"
-                  placeholder="https://example.com/image.jpg"
-                  value={newImageForm.url}
-                  onChange={(e) => setNewImageForm({ ...newImageForm, url: e.target.value })}
-                />
+                <Label>Image URL</Label>
+                <Input value={newImageForm.url} onChange={(e) => setNewImageForm({ ...newImageForm, url: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="img-title">Image Title</Label>
-                <Input
-                  id="img-title"
-                  placeholder="e.g., Team Project, Conference Speaking"
-                  value={newImageForm.title}
-                  onChange={(e) => setNewImageForm({ ...newImageForm, title: e.target.value })}
-                />
+                <Label>Title</Label>
+                <Input value={newImageForm.title} onChange={(e) => setNewImageForm({ ...newImageForm, title: e.target.value })} />
               </div>
-              <Button
-                onClick={handleAddImage}
-                disabled={!newImageForm.url || !newImageForm.title}
-                className="w-full bg-primary hover:bg-primary/90"
-              >
+              <Button onClick={handleAddImage} disabled={!newImageForm.url || !newImageForm.title} className="w-full">
                 Add Image
               </Button>
             </CardContent>
@@ -822,74 +612,74 @@ export default function Profile() {
         </div>
       )}
 
-      {/* Mosque Selection Modal */}
+      {/* Mosque Modal */}
       {showMosqueModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <Card className="w-full max-w-md">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Select Your Mosque</CardTitle>
-              <button onClick={() => setShowMosqueModal(false)} className="hover:opacity-80">
-                <X className="h-5 w-5" />
-              </button>
+              <button onClick={() => { setShowMosqueModal(false); setMosqueSearch(""); }}><X className="h-5 w-5" /></button>
             </CardHeader>
-            <CardContent className="space-y-3 max-h-96 overflow-y-auto">
-              {mosques.map((mosque) => (
-                <button
-                  key={mosque.id}
-                  onClick={() => {
-                    setAffiliatedMosque(mosque.name);
-                    setShowMosqueModal(false);
-                  }}
-                  className={`w-full text-left p-3 rounded-lg border transition ${
-                    affiliatedMosque === mosque.name
-                      ? "border-primary bg-primary/10"
-                      : "border-muted hover:border-primary/50"
-                  }`}
-                >
-                  <p className="font-medium text-sm">{mosque.name}</p>
-                  <p className="text-xs text-muted-foreground">{mosque.location}</p>
-                </button>
-              ))}
+            <CardContent className="space-y-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+  placeholder="Enter postcode or city..."
+  value={mosqueSearch}
+  onChange={(e) => setMosqueSearch(e.target.value)}
+  onKeyDown={(e) => e.key === "Enter" && searchMosques()}
+  className="pl-10"
+/>
+<Button size="sm" onClick={searchMosques} disabled={loadingMosques || mosqueSearch.length < 2}>
+  Search
+</Button>
+              </div>
+              <div className="max-h-72 overflow-y-auto space-y-2">
+                {loadingMosques ? (
+                  <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
+                ) : filteredMosques.length === 0 ? (
+                  <div className="text-center py-6">
+                    <p className="text-muted-foreground text-sm mb-3">No mosques found</p>
+                    <Button variant="outline" size="sm" onClick={() => window.location.href = '/mosque-signup'}>
+                      Add Your Mosque
+                    </Button>
+                  </div>
+                ) : (
+                  filteredMosques.map((mosque) => (
+                    <button
+                      key={mosque.id}
+                      onClick={() => { setAffiliatedMosque(mosque); setShowMosqueModal(false); setMosqueSearch(""); }}
+                      className={`w-full text-left p-3 rounded-lg border transition ${affiliatedMosque?.id === mosque.id ? "border-primary bg-primary/10" : "hover:border-primary/50"}`}
+                    >
+                      <p className="font-medium text-sm">{mosque.name}</p>
+                      <p className="text-xs text-muted-foreground">{mosque.city}</p>
+                    </button>
+                  ))
+                )}
+              </div>
             </CardContent>
           </Card>
         </div>
       )}
 
-      {/* Job Posting Modal */}
+      {/* Job Modal */}
       {showJobModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <Card className="w-full max-w-md">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Post a Job</CardTitle>
-              <button onClick={() => setShowJobModal(false)} className="hover:opacity-80">
-                <X className="h-5 w-5" />
-              </button>
+              <button onClick={() => setShowJobModal(false)}><X className="h-5 w-5" /></button>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="job-title">Job Title</Label>
-                <Input
-                  id="job-title"
-                  placeholder="e.g., Senior Developer, Project Manager"
-                  value={newJob.title}
-                  onChange={(e) => setNewJob({ ...newJob, title: e.target.value })}
-                />
+                <Label>Job Title</Label>
+                <Input value={newJob.title} onChange={(e) => setNewJob({ ...newJob, title: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="job-desc">Description</Label>
-                <Textarea
-                  id="job-desc"
-                  placeholder="Describe the role, requirements, and what you're looking for..."
-                  value={newJob.description}
-                  onChange={(e) => setNewJob({ ...newJob, description: e.target.value })}
-                  className="min-h-24"
-                />
+                <Label>Description</Label>
+                <Textarea value={newJob.description} onChange={(e) => setNewJob({ ...newJob, description: e.target.value })} />
               </div>
-              <Button
-                onClick={handleAddJob}
-                disabled={!newJob.title || !newJob.description}
-                className="w-full bg-primary hover:bg-primary/90"
-              >
+              <Button onClick={handleAddJob} disabled={!newJob.title || !newJob.description} className="w-full">
                 Post Job
               </Button>
             </CardContent>
@@ -901,63 +691,33 @@ export default function Profile() {
       {showCertModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <Card className="w-full max-w-md">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Add Certificate</CardTitle>
-              <button onClick={() => setShowCertModal(false)} className="hover:opacity-80">
-                <X className="h-5 w-5" />
-              </button>
+              <button onClick={() => setShowCertModal(false)}><X className="h-5 w-5" /></button>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="cert-name">Certificate Name</Label>
-                <Input
-                  id="cert-name"
-                  placeholder="e.g., AWS Certified Solutions Architect"
-                  value={newCert.name}
-                  onChange={(e) => setNewCert({ ...newCert, name: e.target.value })}
-                />
+                <Label>Certificate Name</Label>
+                <Input value={newCert.name} onChange={(e) => setNewCert({ ...newCert, name: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cert-issuer">Issuing Organization</Label>
-                <Input
-                  id="cert-issuer"
-                  placeholder="e.g., Amazon Web Services"
-                  value={newCert.issuer}
-                  onChange={(e) => setNewCert({ ...newCert, issuer: e.target.value })}
-                />
+                <Label>Issuing Organization</Label>
+                <Input value={newCert.issuer} onChange={(e) => setNewCert({ ...newCert, issuer: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cert-id">Certificate ID</Label>
-                <Input
-                  id="cert-id"
-                  placeholder="e.g., AWS-2024-12345"
-                  value={newCert.certificateId}
-                  onChange={(e) => setNewCert({ ...newCert, certificateId: e.target.value })}
-                />
+                <Label>Certificate ID</Label>
+                <Input value={newCert.certificateId} onChange={(e) => setNewCert({ ...newCert, certificateId: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cert-url">Credly Link (Optional)</Label>
-                <Input
-                  id="cert-url"
-                  placeholder="https://credly.com/..."
-                  value={newCert.credlyUrl}
-                  onChange={(e) => setNewCert({ ...newCert, credlyUrl: e.target.value })}
-                />
+                <Label>Credly Link (Optional)</Label>
+                <Input value={newCert.credlyUrl} onChange={(e) => setNewCert({ ...newCert, credlyUrl: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cert-date">Date Earned</Label>
-                <Input
-                  id="cert-date"
-                  placeholder="e.g., Dec 2024"
-                  value={newCert.dateEarned}
-                  onChange={(e) => setNewCert({ ...newCert, dateEarned: e.target.value })}
-                />
+                <Label>Date Earned</Label>
+                <Input value={newCert.dateEarned} onChange={(e) => setNewCert({ ...newCert, dateEarned: e.target.value })} />
               </div>
-              <Button
-                onClick={handleAddCertificate}
-                disabled={!newCert.name || !newCert.issuer}
-                className="w-full bg-primary hover:bg-primary/90"
-              >
+              <Button onClick={handleAddCertificate} disabled={!newCert.name || !newCert.issuer || addingCert} className="w-full">
+                {addingCert ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Add Certificate
               </Button>
             </CardContent>

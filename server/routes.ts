@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, crypto } from "./auth";
 import passport from "passport";
-import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema, insertAdvertiserSchema, insertAdCampaignSchema, insertAdCreativeSchema, insertMosqueSchema, insertMosqueMembershipSchema, insertFundraisingCampaignSchema, insertDonationSchema, insertImamServiceSchema, insertImamAvailabilitySchema, insertImamBookingSchema, insertImamReviewSchema } from "@shared/schema";
+import { insertUserSchema, insertPostSchema, insertCommentSchema, insertReactionSchema, insertJobSchema, insertJobApplicationSchema, insertSavedJobSchema, insertAdvertiserSchema, insertAdCampaignSchema, insertAdCreativeSchema, insertMosqueSchema, insertMosqueMembershipSchema, insertFundraisingCampaignSchema, insertDonationSchema, insertImamServiceSchema, insertImamAvailabilitySchema, insertImamBookingSchema, insertImamReviewSchema, insertNotificationSchema, insertListingSchema, insertSavedListingSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -159,6 +159,19 @@ export async function registerRoutes(
       }
       
       const comment = await storage.createComment(result.data);
+      
+      // Create notification for post author
+      const post = await storage.getPost(result.data.postId);
+      if (post && post.authorId !== req.user!.id) {
+        await storage.createNotification({
+          userId: post.authorId,
+          actorId: req.user!.id,
+          type: "comment",
+          postId: result.data.postId,
+          read: false,
+        });
+      }
+      
       res.json(comment);
     } catch (error) {
       next(error);
@@ -209,6 +222,19 @@ export async function registerRoutes(
       }
       
       const reaction = await storage.createReaction(result.data);
+      
+      // Create notification for post author
+      const post = await storage.getPost(result.data.postId);
+      if (post && post.authorId !== req.user!.id) {
+        await storage.createNotification({
+          userId: post.authorId,
+          actorId: req.user!.id,
+          type: "like",
+          postId: result.data.postId,
+          read: false,
+        });
+      }
+      
       res.json(reaction);
     } catch (error) {
       next(error);
@@ -493,6 +519,49 @@ export async function registerRoutes(
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
       const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
       const mosques = await storage.getMosques(limit, offset);
+      res.json(mosques);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Search mosques via Google Places API - MUST be before /:id route
+  app.get("/api/mosques/search", async (req, res, next) => {
+    try {
+      const { query } = req.query;
+      if (!query) {
+        return res.status(400).json({ message: "Query required" });
+      }
+      
+      const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ message: "Google Places API not configured" });
+      }
+      
+      // Use "mosque near [location]" for better results
+      const searchQuery = `mosque near ${query}`;
+      const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(searchQuery)}&key=${apiKey}`;
+      
+      const response = await fetch(url);
+      const data = await response.json();
+      
+      // Log for debugging
+      console.log("Google Places API status:", data.status);
+      if (data.error_message) {
+        console.log("Google Places API error:", data.error_message);
+      }
+      
+      if (data.status !== "OK" && data.status !== "ZERO_RESULTS") {
+        return res.status(500).json({ message: data.error_message || "Google Places API error", status: data.status });
+      }
+      
+      const mosques = data.results?.map((place: any) => ({
+        id: place.place_id,
+        name: place.name,
+        address: place.formatted_address,
+        city: place.formatted_address?.split(",")[1]?.trim() || "",
+      })) || [];
+      
       res.json(mosques);
     } catch (error) {
       next(error);
@@ -1280,6 +1349,229 @@ export async function registerRoutes(
       }
       await storage.deleteCertificate(req.params.id);
       res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ==================== NOTIFICATION ROUTES ====================
+
+  // Get notifications for current user
+  app.get("/api/notifications", requireAuth, async (req, res, next) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      const notifs = await storage.getNotificationsByUser(req.user!.id, limit);
+      
+      // Enrich with actor info
+      const enriched = await Promise.all(
+        notifs.map(async (notif) => {
+          const actor = await storage.getUser(notif.actorId);
+          return {
+            ...notif,
+            actor: actor ? { id: actor.id, name: actor.name, avatar: actor.avatar } : null,
+          };
+        })
+      );
+      
+      res.json(enriched);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get unread notification count
+  app.get("/api/notifications/unread-count", requireAuth, async (req, res, next) => {
+    try {
+      const count = await storage.getUnreadNotificationCount(req.user!.id);
+      res.json({ count });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Mark single notification as read
+  app.patch("/api/notifications/:id/read", requireAuth, async (req, res, next) => {
+    try {
+      await storage.markNotificationAsRead(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Mark all notifications as read
+  app.patch("/api/notifications/read-all", requireAuth, async (req, res, next) => {
+    try {
+      await storage.markAllNotificationsAsRead(req.user!.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ==================== MARKETPLACE LISTING ROUTES ====================
+
+  // Get all listings with filters
+  app.get("/api/listings", async (req, res, next) => {
+    try {
+      const { category, minPrice, maxPrice, city, search, status, limit, offset } = req.query;
+      const listings = await storage.getListings({
+        category: category as string,
+        minPrice: minPrice ? parseInt(minPrice as string) : undefined,
+        maxPrice: maxPrice ? parseInt(maxPrice as string) : undefined,
+        city: city as string,
+        search: search as string,
+        status: status as string,
+        limit: limit ? parseInt(limit as string) : 50,
+        offset: offset ? parseInt(offset as string) : 0,
+      });
+      
+      // Enrich with seller info
+      const enriched = await Promise.all(
+        listings.map(async (listing) => {
+          const seller = await storage.getUser(listing.sellerId);
+          return {
+            ...listing,
+            seller: seller ? { id: seller.id, name: seller.name, avatar: seller.avatar } : null,
+          };
+        })
+      );
+      
+      res.json(enriched);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get single listing
+  app.get("/api/listings/:id", async (req, res, next) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      // Increment views
+      await storage.incrementListingViews(req.params.id);
+      
+      const seller = await storage.getUser(listing.sellerId);
+      res.json({
+        ...listing,
+        seller: seller ? { id: seller.id, name: seller.name, avatar: seller.avatar, title: seller.title } : null,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Create listing
+  app.post("/api/listings", requireAuth, async (req, res, next) => {
+    try {
+      const result = insertListingSchema.safeParse({
+        ...req.body,
+        sellerId: req.user!.id,
+      });
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid input", errors: result.error.issues });
+      }
+      const listing = await storage.createListing(result.data);
+      res.json(listing);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Update listing
+  app.patch("/api/listings/:id", requireAuth, async (req, res, next) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      if (listing.sellerId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const updated = await storage.updateListing(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Delete listing
+  app.delete("/api/listings/:id", requireAuth, async (req, res, next) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      if (listing.sellerId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      await storage.deleteListing(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get my listings
+  app.get("/api/my-listings", requireAuth, async (req, res, next) => {
+    try {
+      const listings = await storage.getListingsBySeller(req.user!.id);
+      res.json(listings);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Save/favorite a listing
+  app.post("/api/saved-listings", requireAuth, async (req, res, next) => {
+    try {
+      const { listingId } = req.body;
+      if (!listingId) {
+        return res.status(400).json({ message: "Listing ID required" });
+      }
+      
+      const already = await storage.isListingSaved(req.user!.id, listingId);
+      if (already) {
+        return res.status(400).json({ message: "Already saved" });
+      }
+      
+      const saved = await storage.saveListing({ userId: req.user!.id, listingId });
+      res.json(saved);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Unsave a listing
+  app.delete("/api/saved-listings/:listingId", requireAuth, async (req, res, next) => {
+    try {
+      await storage.unsaveListing(req.user!.id, req.params.listingId);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get saved listings
+  app.get("/api/saved-listings-market", requireAuth, async (req, res, next) => {
+    try {
+      const listings = await storage.getSavedListings(req.user!.id);
+      
+      // Enrich with seller info
+      const enriched = await Promise.all(
+        listings.map(async (listing) => {
+          const seller = await storage.getUser(listing.sellerId);
+          return {
+            ...listing,
+            seller: seller ? { id: seller.id, name: seller.name, avatar: seller.avatar } : null,
+          };
+        })
+      );
+      
+      res.json(enriched);
     } catch (error) {
       next(error);
     }

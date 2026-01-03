@@ -6,10 +6,12 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Heart, MessageCircle, Share2, Image as ImageIcon, Link as LinkIcon, FileText, Bell, MessageSquare, Users, Settings, Video, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { postsAPI, commentsAPI, reactionsAPI } from "@/lib/api";
+import { postsAPI, commentsAPI, reactionsAPI, notificationsAPI } from "@/lib/api";
+import { MainNav } from "@/components/main-nav";
 
 interface Author {
   id: string;
@@ -57,10 +59,57 @@ export default function Feed() {
   const [commentInputs, setCommentInputs] = useState<{ [key: string]: string }>({});
   const [showLinkedinShare, setShowLinkedinShare] = useState(false);
   const [sharePostContent, setSharePostContent] = useState("");
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     loadPosts();
+    loadNotifications();
   }, []);
+
+  const loadNotifications = async () => {
+    try {
+      const [notifs, countData] = await Promise.all([
+        notificationsAPI.getAll(10),
+        notificationsAPI.getUnreadCount(),
+      ]);
+      setNotifications(notifs);
+      setUnreadCount(countData.count);
+    } catch (error) {
+      console.error("Failed to load notifications:", error);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationsAPI.markAllAsRead();
+      setUnreadCount(0);
+      setNotifications(notifications.map(n => ({ ...n, read: true })));
+    } catch (error) {
+      console.error("Failed to mark notifications as read:", error);
+    }
+  };
+
+  const formatNotificationText = (notif: any) => {
+    const name = notif.actor?.name || "Someone";
+    switch (notif.type) {
+      case "like": return <><strong>{name}</strong> liked your post</>;
+      case "comment": return <><strong>{name}</strong> commented on your post</>;
+      case "follow": return <><strong>{name}</strong> started following you</>;
+      case "job_application": return <><strong>{name}</strong> applied to your job</>;
+      default: return <><strong>{name}</strong> interacted with you</>;
+    }
+  };
+
+  const getNotificationEmoji = (type: string) => {
+    switch (type) {
+      case "like": return "❤️";
+      case "comment": return "💬";
+      case "follow": return "👤";
+      case "job_application": return "💼";
+      default: return "🔔";
+    }
+  };
 
   const loadPosts = async () => {
     try {
@@ -193,18 +242,63 @@ export default function Feed() {
   return (
     <div className="min-h-screen bg-background font-sans">
       {/* Top Navbar */}
+      <MainNav/>
       <div className="sticky top-0 z-50 bg-background border-b border-muted px-4 py-3">
         <div className="container max-w-7xl mx-auto flex items-center justify-between">
           <h1 className="text-2xl font-display font-bold text-primary">Al-Samawati</h1>
           <div className="flex items-center gap-4">
-            <button className="p-2 hover:bg-muted rounded-full transition relative" data-testid="button-notifications">
-              <Bell className="h-5 w-5" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-            </button>
-            <button className="p-2 hover:bg-muted rounded-full transition" data-testid="button-messages">
+            <Popover>
+              <PopoverTrigger asChild>
+                <button className="p-2 hover:bg-muted rounded-full transition relative" data-testid="button-notifications">
+                  <Bell className="h-5 w-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-0" align="end">
+                <div className="p-4 border-b flex items-center justify-between">
+                  <h4 className="font-semibold">Notifications</h4>
+                  {unreadCount > 0 && (
+                    <button 
+                      onClick={handleMarkAllRead}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-80 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <div className="p-4 text-center text-muted-foreground text-sm">
+                      No notifications yet
+                    </div>
+                  ) : (
+                    notifications.map((notif) => (
+                      <div 
+                        key={notif.id} 
+                        className={`flex items-center gap-3 p-3 hover:bg-muted cursor-pointer ${!notif.read ? 'bg-primary/5' : ''}`}
+                      >
+                        <span className="text-lg">{getNotificationEmoji(notif.type)}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm">{formatNotificationText(notif)}</p>
+                          <p className="text-xs text-muted-foreground">{formatDate(notif.createdAt)}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="p-2 border-t">
+                  <Button variant="ghost" className="w-full text-sm" onClick={() => window.location.href = '/notifications'}>
+                    View All Notifications
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+            <button className="p-2 hover:bg-muted rounded-full transition" onClick={() => window.location.href = '/messages'} data-testid="button-messages">
               <MessageSquare className="h-5 w-5" />
             </button>
-            <button className="p-2 hover:bg-muted rounded-full transition" data-testid="button-settings">
+            <button className="p-2 hover:bg-muted rounded-full transition" onClick={() => window.location.href = '/profile'} data-testid="button-settings">
               <Settings className="h-5 w-5" />
             </button>
           </div>
@@ -240,8 +334,7 @@ export default function Feed() {
                     <p className="text-muted-foreground">Following</p>
                   </div>
                 </div>
-                <Button className="w-full mt-4 bg-primary hover:bg-primary/90" data-testid="button-view-profile">View Profile</Button>
-              </CardContent>
+<Button className="w-full mt-4 bg-primary hover:bg-primary/90" onClick={() => window.location.href = '/profile'} data-testid="button-view-profile">View Profile</Button>              </CardContent>
             </Card>
 
             {/* Groups Card */}

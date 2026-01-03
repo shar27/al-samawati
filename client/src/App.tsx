@@ -28,15 +28,18 @@ import { ReactNode } from "react";
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ component: Component }: { component: any }) {
-  const { isAuthenticated } = useAuth();
-  const RedirectHome = () => {
-    if (!isAuthenticated) {
-      window.location.href = "/";
-      return null;
-    }
-    return <Component />;
-  };
-  return <RedirectHome />;
+  const { isAuthenticated, loading } = useAuth();
+  
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  }
+  
+  if (!isAuthenticated) {
+    window.location.href = "/";
+    return null;
+  }
+  
+  return <Component />;
 }
 
 function Router() {

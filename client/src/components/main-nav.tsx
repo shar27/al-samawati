@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { path: "/live-streams", label: "Live", icon: Radio },
   { path: "/fundraising", label: "Fundraising", icon: Heart },
   { path: "/community", label: "Community", icon: Users },
+  { path: "/marketplace", label: "Marketplace", icon: Users },
 ];
 
 export function MainNav() {
