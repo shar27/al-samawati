@@ -52,7 +52,7 @@ export default function Home() {
           <div className="space-y-8 order-2 lg:order-1">
             <div className="space-y-4">
               <h1 className="text-5xl md:text-6xl font-display font-bold tracking-tight text-foreground">
-                Welcome to your professional community
+                Welcome to your professional community :)
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed">
                 Al-Samawati is the premier platform for Muslim professionals, entrepreneurs, and community leaders. 
